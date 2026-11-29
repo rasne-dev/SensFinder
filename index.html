@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="version" content="1.3.0">
+<meta name="version" content="1.3.1">
 <title>SensFinder — CS2 & Valorant</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1491,7 +1491,7 @@ function renderHistLog(){
     if(clrBtn)clrBtn.style.display='none';
     if(expBtn)expBtn.style.display='none';
     if(chartBox)chartBox.style.display='none';
-    if(rowsEl)rowsEl.innerHTML=`<div style="font-family:var(--mono);font-size:8px;color:rgba(255,255,255,.3);text-align:center;padding:12px 0;">${T('histEmpty')}</div>`;
+    if(rowsEl)rowsEl.innerHTML=`<div style="font-family:var(--mono);font-size:10px;color:rgba(255,255,255,.55);text-align:center;padding:12px 0;">${T('histEmpty')}</div>`;
     return;
   }
   if(clrBtn)clrBtn.style.display='inline-block';
@@ -1549,7 +1549,7 @@ function renderHistLog(){
       svgWrap.innerHTML=svgHtml;
     } else {
       if(statsEl)statsEl.textContent=T('histTi');
-      svgWrap.innerHTML=`<div style="font-family:var(--mono);font-size:8px;color:rgba(255,255,255,.3);text-align:center;padding:16px 0;">${lang==='tr'?'Trend grafiği için en az 2 test tamamlayın':'Complete at least 2 tests for trend graph'}</div>`;
+      svgWrap.innerHTML=`<div style="font-family:var(--mono);font-size:10px;color:rgba(255,255,255,.55);text-align:center;padding:16px 0;">${lang==='tr'?'Trend grafiği için en az 2 test tamamlayın':'Complete at least 2 tests for trend graph'}</div>`;
     }
   }
 
@@ -1575,7 +1575,7 @@ function renderHistLog(){
 function exportDataJSON(){
   try{
     const data={
-      version:document.querySelector('meta[name="version"]')?.content||'1.3.0',
+      version:document.querySelector('meta[name="version"]')?.content||'1.3.1',
       exportedAt:new Date().toISOString(),
       history:loadHistLog(),
       ui:_readUI(),
@@ -1685,7 +1685,7 @@ function importDataJSON(e){
         _sfxOn=data.sfx;
         LS.set('sf_sfx',_sfxOn?'1':'0');
         const sTxt=_sfxOn?(parseFloat(LS.get('sf_vol')||'0.7')<0.5?'🔉':'🔊'):'🔇';
-        ['sfx-btn','pm-sfx'].forEach(id=>{const el=$(id);if(el)el.textContent=sTxt;});
+        ['sfx-btn','pm-sfx'].forEach(id=>{const el=$(id);if(el){el.textContent=sTxt;el.setAttribute('aria-pressed',String(_sfxOn));}});
       }
       if(data.lang&&['en','tr'].includes(data.lang)&&data.lang!==lang){setLang(data.lang);}
       restoreUI();
@@ -1716,6 +1716,7 @@ function checkSaved(){
   $('sbs').textContent=`${GC[g].name} · Round ${s.round||1} · ${((360/(GC[g].yaw*sv))/(s.dpi||800)*2.54).toFixed(1)} cm/360°`;
 }
 function resumeSession(){
+  if(_roundRunning)return;
   const ac=_getAC();if(ac&&ac.state==='suspended')ac.resume();
   const s=load();if(!s)return;
   const _sv=Number(s.sens);if(!(_sv>0))return;
@@ -2118,7 +2119,7 @@ let _ac=null;
 let _sfxOn=LS.get("sf_sfx")!=="0";
 function toggleSfx(half=false){
   // Tüm sfx butonlarını sync et (mm + pm)
-  const _syncSfx=(txt)=>{["sfx-btn","pm-sfx"].forEach(id=>{const e=$(id);if(e)e.textContent=txt;});};
+  const _syncSfx=(txt)=>{["sfx-btn","pm-sfx"].forEach(id=>{const e=$(id);if(e){e.textContent=txt;e.setAttribute('aria-pressed',String(_sfxOn));}});};
   if(half&&_sfxOn){
     // Shift+M: 100%→50%→100% döngüsü
     const cur=parseFloat(LS.get('sf_vol')||'0.7');
@@ -2628,7 +2629,7 @@ function showFB(t,g,dur=280){
 }
 
 // ─── PAUSE & LOCK CLEANUP ───
-let _pauseRes=null,_endEarly=false,_quitEarly=false,_pendingLockFn=null;
+let _pauseRes=null,_endEarly=false,_quitEarly=false,_pendingLockFn=null,_roundRunning=false;
 function _clearPendingLock(){
   if(_pendingLockFn){
     document.removeEventListener('pointerlockchange',_pendingLockFn);
@@ -2702,7 +2703,7 @@ function endEarly(){
 }
 function quitToMenu(targetMenu='mm'){
   _clearPendingLock();
-  _quitEarly=true;isPractice=false;_isABTest=false;
+  _quitEarly=true;isPractice=false;_isABTest=false;_roundRunning=false;
   isPaused=false;active=false;_endEarly=true;phaseScoreActive=false;
   clearTimeout(_jt);
   if(window._sovCd){clearInterval(window._sovCd);window._sovCd=null;}
@@ -3164,6 +3165,7 @@ function _initModRanges(centerSens){
 }
 
 function startFresh(){
+  if(_roundRunning)return;
   const ac=_getAC();if(ac&&ac.state==='suspended')ac.resume();
   if(!renderer&&!initThree())return;
   LS.del(SK);$('sb').style.display='none';hist=[];curRound=1;modLo={};modHi={};modInitRange={};lastAnalysis=null;phaseScoreActive=false;forceQuickRound=false;
@@ -3173,6 +3175,7 @@ function startFresh(){
   startRound();
 }
 function startNextRound(){
+  if(_roundRunning)return;
   const ac=_getAC();if(ac&&ac.state==='suspended')ac.resume();
   if(window._cuTimer){clearInterval(window._cuTimer);window._cuTimer=null;}
   phaseScoreActive=false;
@@ -3182,7 +3185,9 @@ function startNextRound(){
 }
 
 function startRound(){
+  if(_roundRunning)return;
   if(!renderer&&!initThree())return;
+  _roundRunning=true;
   lastAnalysis=null;
   hideAll();isPractice=false;_endEarly=false;_quitEarly=false;_hitTimes=[];_streak=0;
   _swipeLengthsCm=[];_swipeArcs=[];_curSwipeX=0;_curSwipeAbsY=0;_curSwipeDir=0;
@@ -3203,6 +3208,7 @@ function startRound(){
     _sessTrackFrames=0;_sessTrackOnFrames=0; // her yeni session/round başında sıfırla
     _sessAim=_mkAim();_sessAimMid=_mkAim();
     (async()=>{
+    try{
     let totalH=0,totalM=0,totalSc=0;let phIdx=0;let _phasesDone=0;
     const _startRound=curRound;
     // LOW/HIGH sırası her modda değişir, başlangıcı rastgeledir: ikinci testteki ısınma/öğrenme
@@ -3348,9 +3354,12 @@ function startRound(){
     save({game,dpi:gD(),sens:finalS,round:_endEarly?curRound:curRound+1,lo,hi,hist,modLo,modHi,modInitRange,grip:gripStyle});
     if(_phasesDone>0)pushHistLog({date:Date.now(),game,sens:finalS,conf,round:curRound}); // hiç faz bitmediyse ölçüm yok → kalıcı geçmişe yazma
 
-    active=false;clearTimeout(_jt);document.exitPointerLock();
+    active=false;clearTimeout(_jt);
+    if(document.pointerLockElement&&document.exitPointerLock){try{document.exitPointerLock();}catch(e){}}
     $('hud').style.display='none';$('pi').style.display='none';$('bbar').style.display='none';
+    _roundRunning=false;
     showRR(finalS,totalH,totalM,conf,_sessTrackOnFrames,_sessTrackFrames);
+    }finally{_roundRunning=false;}
     })(); // end async
   }; // end _runLoop
 
@@ -3373,6 +3382,7 @@ function startRound(){
         _rlDone=true;
         _clearPendingLock();
         if(!active&&!isPaused&&!_quitEarly&&!_endEarly)_runLoop();
+        else _roundRunning=false;
       }
     },1000);
   }
@@ -3823,7 +3833,7 @@ function showRR(sens,h,miss_,conf,trkOn=0,trkTot=0){
   let _msEl=$('conf-ms');
   if(!_msEl){
     _msEl=document.createElement('div');_msEl.id='conf-ms';_msEl.setAttribute('role','status');
-    _msEl.style.cssText='font-family:var(--mono);font-size:8px;color:rgba(255,255,255,.32);margin-top:6px;line-height:1.6;';
+    _msEl.style.cssText='font-family:var(--mono);font-size:10px;color:rgba(255,255,255,.62);margin-top:6px;line-height:1.6;';
     $('conf-f').closest('.confrow').appendChild(_msEl);
   }
   // Aralık daralmıyor mu kontrolü: tüm modlarda span/initSpan > 0.85 ise "fark etmiyor" mesajı
@@ -3970,12 +3980,21 @@ function showMenu(id){
 
 // ─── FULLSCREEN ───
 function toggleFS(){
-  if(!document.fullscreenElement){document.documentElement.requestFullscreen().catch(()=>{});}
-  else{document.exitFullscreen();}
+  try{
+    if(!document.fullscreenElement){
+      if(document.documentElement.requestFullscreen)Promise.resolve(document.documentElement.requestFullscreen()).catch(()=>{});
+    } else if(document.exitFullscreen){
+      Promise.resolve(document.exitFullscreen()).catch(()=>{});
+    }
+  }catch(e){}
 }
 document.addEventListener("fullscreenchange",()=>{
   const btn=$('fs-btn')||document.querySelector('[title="Fullscreen (F)"]');
-  if(btn)btn.textContent=document.fullscreenElement?"✕":"⛶";
+  if(btn){
+    const isFs=!!document.fullscreenElement;
+    btn.textContent=isFs?"✕":"⛶";
+    btn.setAttribute('aria-pressed',String(isFs));
+  }
 });
 window.addEventListener("keydown",e=>{
   if((e.key==="f"||e.key==="F")&&!active&&!document.pointerLockElement&&document.activeElement?.tagName!=='INPUT')toggleFS();
@@ -3997,7 +4016,8 @@ applyI18n();setGame('cs2',true);
 const _sfov=LS.get("sf_fov_cs2")||LS.get("sf_fov");if(_sfov){$('if').value=_sfov;}
 // Sfx butonunu ve tercihleri başlat
 const _initVolIcon=_sfxOn?(parseFloat(LS.get('sf_vol')||'0.7')<0.5?"🔉":"🔊"):"🔇";
-['sfx-btn','pm-sfx'].forEach(id=>{const el=$(id);if(el)el.textContent=_initVolIcon;});
+['sfx-btn','pm-sfx'].forEach(id=>{const el=$(id);if(el){el.textContent=_initVolIcon;el.setAttribute('aria-pressed',String(_sfxOn));}});
+const _initFsBtn=$('fs-btn');if(_initFsBtn)_initFsBtn.setAttribute('aria-pressed',String(!!document.fullscreenElement));
 setXhStyle(_xhStyle,false);
 setXhColor(_xhColor);
 setTargetColor(_targetColor);
