@@ -5,7 +5,7 @@
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Visit%20Site-e8ff47?style=for-the-badge&labelColor=070708&color=e8ff47&logoColor=black)](https://rasne-dev.github.io/SensFinder)
 [![License: MIT](https://img.shields.io/badge/License-MIT-555?style=for-the-badge&labelColor=070708)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.3.3-e8ff47?style=for-the-badge&labelColor=070708)](https://github.com/rasne-dev/SensFinder/releases)
+[![Version](https://img.shields.io/badge/version-1.3.4-e8ff47?style=for-the-badge&labelColor=070708)](https://github.com/rasne-dev/SensFinder/releases)
 [![No Dependencies](https://img.shields.io/badge/Zero%20Dependencies-Single%20File-555?style=for-the-badge&labelColor=070708)]()
 
 ---
@@ -71,7 +71,7 @@ Cross-game conversion (plus a Universal Converter modal for **Apex Legends, Over
 
 ## ✨ Key Features
 
-- **Grip Style Adaptation:** Choose Wrist, Arm, Hybrid, or Unknown (kinematic detection) to tailor starting ranges, target spread, and discipline weights.
+- **Grip Style Adaptation:** Choose Wrist, Arm, Hybrid, or Unknown to tailor starting ranges, target spread, and discipline weights. The result screen tells you which style's typical cm/360° range your result falls in.
 - **A/B Blind Comparison Test:** Directly compare your previous sensitivity against SensFinder's recommendation without seeing which is which.
 - **Customizable Free Warmup:** Practice Flick, Gridshot, or Tracking anytime with adjustable target size, speed, count, and duration.
 - **Graphics Quality Presets:** Switch between **High** and **Performance (FPS+)** presets for maximum frame rates on lower-end hardware.
@@ -280,7 +280,7 @@ Mevcut hassasiyetini bilmiyorsan:
 
 ## Öne Çıkan Özellikler
 
-- **Tutuş Stili Uyumu:** Bilek, Kol, Hibrit veya Bilmiyorum (kinematik tespit) profilleriyle test ağırlıklarını ve hedef yayılımını özelleştir.
+- **Tutuş Stili Uyumu:** Bilek, Kol, Hibrit veya Bilmiyorum profilleriyle test ağırlıklarını ve hedef yayılımını özelleştir. Sonuç ekranı, bulduğun cm/360° değerinin hangi stilin tipik aralığında olduğunu söyler.
 - **Dürbün (ADS / Scoped) & Çoklu Oyun Dönüştürücü:** Sonuç ekranında CS2/Valorant dürbün çarpanı önerileri ile Apex, OW2, CoD, R6 ve Fortnite karşılıklarını tek tıkla kopyala.
 - **A/B Kör Karşılaştırma & Serbest Isınma:** Eski ve yeni hassasiyeti gizli A/B testiyle kıyasla ya da hedef boyutu, hızı ve süresi ayarlanabilir serbest ısınma modlarını kullan.
 - **Grafik Performans Önayarları:** Tercihler bölümünden **Yüksek** veya **Performans (FPS+)** modunu seçerek düşük donanımda akıcı FPS elde et.
