@@ -5,7 +5,7 @@
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Visit%20Site-e8ff47?style=for-the-badge&labelColor=070708&color=e8ff47&logoColor=black)](https://rasne-dev.github.io/SensFinder)
 [![License: MIT](https://img.shields.io/badge/License-MIT-555?style=for-the-badge&labelColor=070708)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.3.2-e8ff47?style=for-the-badge&labelColor=070708)](https://github.com/rasne-dev/SensFinder/releases)
+[![Version](https://img.shields.io/badge/version-1.3.3-e8ff47?style=for-the-badge&labelColor=070708)](https://github.com/rasne-dev/SensFinder/releases)
 [![No Dependencies](https://img.shields.io/badge/Zero%20Dependencies-Single%20File-555?style=for-the-badge&labelColor=070708)]()
 
 ---
@@ -28,13 +28,13 @@ Each round evaluates three core aim disciplines:
 |------|------------|---------------|
 | ⚡ **Flick** | Reflex & Target Acquisition | Large, sudden target jumps |
 | ⊞ **Gridshot** | Speed & Multi-target Switching | 3 active targets across grid, rapid switching |
-| ◎ **Tracking** | Smoothness & Crosshair Placement | Smoothly moving target, cursor on-target time |
+| ◎ **Tracking** | Smoothness & Crosshair Placement | Smoothly moving target, cursor on-target time (staying just next to it earns partial credit) |
 
 Each mode tests three phases: **LOW**, **HIGH**, and a **MID (verification)** sensitivity. Performance is weighted (Flick 35%, Gridshot 35%, Tracking 30%).
 
 - **Balanced test order:** LOW/HIGH order alternates per mode with a random start, so warm-up advantage never favors one side.
 - **Noise-aware decisions:** Score differences below ~8% are treated as noise instead of forcing the range in a random direction.
-- **Overshoot / undershoot analysis:** Every Flick and Gridshot hit is checked: did your first movement fly past the target or stop short? This acts as a second signal next to the score and is shown on the result screen.
+- **Overshoot / undershoot analysis:** Every Flick and Gridshot shot — hits *and* misses — is checked: did your first movement fly past the target or stop short? This acts as a second signal next to the score and is shown on the result screen. Near misses are penalized less than shots far off target.
 - **Re-test when unclear:** If neither the score nor the movement analysis gives a clear direction, the same LOW/HIGH pair is measured once more and averaged (adds ~20–25 s to that mode).
 - **Range expansion:** If your best score keeps landing at the edge of the tested range, the range is widened in that direction — so a starting sens far from your ideal no longer caps the result.
 - **Data-based confidence:** Confidence comes from a curve fitted to all your measured scores: it is high only when your performance clearly peaks around the result. If your scores don't depend on sens (just noise), confidence stays low instead of rising with every round.
@@ -217,10 +217,11 @@ Her tur, üç temel nişan disiplinini arka arkaya test eder:
 |-----|----------|-----------------|
 | ⚡ **Flick** | Refleks & Hedef Yakalama | Ani ve geniş açılı hedef sıçramaları |
 | ⊞ **Gridshot** | Hız & Çoklu Hedef Geçişi | Grid üzerinde 3 eşzamanlı aktif hedef, hızlı geçiş |
-| ◎ **Tracking** | Pürüzsüzlük & Crosshair Kontrolü | Akıcı hareket eden hedef, crosshair'i hedefte tutma |
+| ◎ **Tracking** | Pürüzsüzlük & Crosshair Kontrolü | Akıcı hareket eden hedef, crosshair'i hedefte tutma (hedefin hemen yanında kalmak kısmi puan alır) |
 
 Her mod için **DÜŞÜK**, **YÜKSEK** ve **ORTA (doğrulama)** olmak üzere 3 test aşaması uygulanır. Skorlar modun teorik tavanına göre normalize edilir ve ağırlıklandırılır (Flick %35, Gridshot %35, Tracking %30).
 
+- **Hedefi geçme / kısa kalma analizi:** Flick ve Gridshot'taki her atış — isabetler *ve* ıskalar — incelenir: ilk hamlen hedefi geçti mi, yoksa hedefe varmadan mı durdu? Bu, skorun yanında ikinci bir sinyal olarak kullanılır ve sonuç ekranında gösterilir. Kıl payı ıskalar, hedeften uzak atışlardan daha az ceza alır.
 - **Kararsızsa tekrar ölçüm:** Ne skor ne de hamle analizi net bir yön vermezse aynı DÜŞÜK/YÜKSEK çifti bir kez daha ölçülür ve ortalaması alınır (o moda ~20–25 sn ekler).
 - **Aralık genişletme:** En iyi skorun test edilen aralığın ucunda kalırsa aralık o yöne genişletilir; ideal sensinden uzak bir başlangıç değeri sonucu artık sınırlamaz.
 - **Veriye dayalı güven:** Güven, tüm ölçülen skorlarına oturtulan eğriden hesaplanır: yalnızca performansın sonucun çevresinde belirgin bir tepe yapıyorsa yüksek çıkar. Skorların sense bağlı değilse (yalnızca gürültü) güven her turda kendiliğinden artmaz, düşük kalır.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="version" content="1.3.2">
+<meta name="version" content="1.3.3">
 <title>SensFinder — CS2 & Valorant</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1136,6 +1136,12 @@ const GRIP_CFG={
   hybrid:{cmMin:25,cmOpt:35,cmMax:46,w:{flick:.35,grid:.35,track:.30},spreadMul:1.0},
   unknown:{cmMin:12,cmOpt:34,cmMax:75,w:{flick:.35,grid:.35,track:.30},spreadMul:1.0,unbounded:true}
 };
+// Oyun içi gösterim hassasiyeti: CS2 ayarı 2 ondalık (0.88), Valorant 3 ondalık (0.279)
+const SENS_DEC={cs2:2,val:3};
+const SCORE_VER=2; // skor ölçeği değişince artır (v1.3.3: ıska mesafesi + takip mesafe kalitesi)
+function fmtS(v,g=game){return Number(v).toFixed(SENS_DEC[g]??3);}
+function roundS(v,g=game){const k=Math.pow(10,SENS_DEC[g]??3);return Math.round(Number(v)*k)/k;}
+function oppG(g=game){return g==='cs2'?'val':'cs2';}
 let gripStyle=LS.get('sf_grip')||'hybrid';
 if(!GRIP_CFG[gripStyle])gripStyle='hybrid';
 
@@ -1149,12 +1155,12 @@ function setGame(g, force=false){
   const r=document.documentElement.style;
   r.setProperty('--a',c.a);r.setProperty('--a2',c.a2);r.setProperty('--ag',c.ag);
   $('if').value=LS.get('sf_fov_'+g)||LS.get('sf_fov')||c.fovD;
-  const si=$('is');si.min=c.sensMin;si.max=c.sensMax;si.step=g==='val'?.01:.05;
+  const si=$('is');si.min=c.sensMin;si.max=c.sensMax;si.step=.01; // CS2 2 ondalık (0.88), Valorant 0.01 adımlı
   if(!force && prevGame && prevGame!==g){
     const curSens=parseFloat(si.value);
     if(!isNaN(curSens)&&curSens>0){
       const convSens=curSens*GC[prevGame].convF;
-      si.value=Math.max(c.sensMin,Math.min(c.sensMax,convSens)).toFixed(3);
+      si.value=fmtS(Math.max(c.sensMin,Math.min(c.sensMax,convSens)));
     }
   } else {
     if(parseFloat(si.value)>c.sensMax)si.value=c.sensD;
@@ -1192,7 +1198,7 @@ function applyGripOptSens(){
   const optS=Math.max(c.sensMin,Math.min(c.sensMax,sensFromCm(gc.cmOpt,gD())));
   const si=$('is');
   if(si){
-    si.value=optS.toFixed(3);
+    si.value=fmtS(optS);
     si.style.borderColor='var(--a2)';
     setTimeout(()=>{si.style.borderColor='';},500);
   }
@@ -1212,7 +1218,7 @@ function updPv(){
   $('if')?.classList.toggle('warn',isNaN(rawF)||rawF<60||rawF>120);
   // Geçersiz değer girildiğinde sessizce kırpmak yerine nedenini göster
   const _wm=[];
-  if(isNaN(rawS)||rawS<c.sensMin||rawS>c.sensMax)_wm.push(T('warnSens',c.sensMin,c.sensMax,s.toFixed(3)));
+  if(isNaN(rawS)||rawS<c.sensMin||rawS>c.sensMax)_wm.push(T('warnSens',c.sensMin,c.sensMax,fmtS(s)));
   if(isNaN(rawD)||rawD<100||rawD>32000)_wm.push(T('warnDpi'));
   if(isNaN(rawF)||rawF<60||rawF>120)_wm.push(T('warnFov'));
   const cmInEl=$('cm-in');
@@ -1222,14 +1228,14 @@ function updPv(){
     const rawFromCm=rawCm>0?sensFromCm(rawCm,d):NaN;
     const cmInvalid=isNaN(rawCm)||rawCm<1||rawCm>500||rawFromCm<c.sensMin||rawFromCm>c.sensMax;
     cmInEl.classList.toggle('warn',cmInvalid);
-    if(cmInvalid)_wm.push(T('warnCm',s.toFixed(3)));
+    if(cmInvalid)_wm.push(T('warnCm',fmtS(s)));
   }
   const _we=$('inp-warn');if(_we){_we.textContent=_wm.join(' · ');_we.style.display=_wm.length?'block':'none';}
   ['is','id','if','cm-in'].forEach(i=>{const el=$(i);if(el)el.setAttribute('aria-invalid',el.classList.contains('warn')?'true':'false');});
   const cm=cm360(s,d);
   $('pv-e').textContent=Math.round(s*d);
   $('pv-c').textContent=cm.toFixed(1);
-  $('pv-cv').textContent=(s*c.convF).toFixed(3);
+  $('pv-cv').textContent=fmtS(s*c.convF,oppG());
   $('pv-cl').textContent=game==='cs2'?T('pvC'):T('pvCA');
   document.querySelectorAll('[data-dpi]').forEach(b=>{
     const isOn=parseInt(b.getAttribute('data-dpi'))===d;
@@ -1239,7 +1245,7 @@ function updPv(){
   const gc=GRIP_CFG[gripStyle]||GRIP_CFG.hybrid;
   const stEl=$('gr-status'),optBtn=$('btn-gr-opt');
   const gName=gripLabel(gripStyle);
-  const optS=Math.max(c.sensMin,Math.min(c.sensMax,sensFromCm(gc.cmOpt,d))).toFixed(3);
+  const optS=fmtS(Math.max(c.sensMin,Math.min(c.sensMax,sensFromCm(gc.cmOpt,d))));
   if(stEl){
     if(gripStyle==='unknown'){
       const detName=gripLabel(detectGripByCm(cm));
@@ -1308,7 +1314,7 @@ function applyCmInput(){
   const c=GC[game];
   const raw=sensFromCm(cm,gD());
   const sv=Math.max(c.sensMin,Math.min(c.sensMax,raw));
-  $('is').value=sv.toFixed(3);
+  $('is').value=fmtS(sv);
   updPv();
 }
 
@@ -1342,7 +1348,7 @@ function applyHistSens(g,s){
   if(g==='cs2'||g==='val')setGame(g,true);
   const si=$('is');
   if(si){
-    si.value=Number(s).toFixed(3);
+    si.value=fmtS(s);
     updPv();
     si.style.borderColor='var(--a2)';
     setTimeout(()=>{si.style.borderColor='';},500);
@@ -1351,7 +1357,7 @@ function applyHistSens(g,s){
 function getUniversalConversions(s,g,dpi){
   const baseCS2=g==='cs2'?s:(s*(0.07/0.022));
   return [
-    {id:'cs2',name:'CS2 / CS:GO',sens:baseCS2.toFixed(3),edpi:Math.round(baseCS2*dpi),icon:'🎮'},
+    {id:'cs2',name:'CS2 / CS:GO',sens:baseCS2.toFixed(2),edpi:Math.round(baseCS2*dpi),icon:'🎮'},
     {id:'val',name:'Valorant',sens:(baseCS2*(0.022/0.07)).toFixed(3),edpi:Math.round(baseCS2*(0.022/0.07)*dpi),icon:'⚡'},
     {id:'apex',name:'Apex Legends',sens:baseCS2.toFixed(3),edpi:Math.round(baseCS2*dpi),icon:'🎯'},
     {id:'ow2',name:'Overwatch 2',sens:(baseCS2*(0.022/0.0066)).toFixed(2),edpi:Math.round(baseCS2*(0.022/0.0066)*dpi),icon:'🛡️'},
@@ -1518,7 +1524,7 @@ function renderHistLog(){
       const maxS=Math.max(...sensVals);
       const avgS=sensVals.reduce((a,b)=>a+b,0)/sensVals.length;
       if(statsEl){
-        statsEl.textContent=`${GC[game].name} · ${T('histMin')}: ${minS.toFixed(3)} · ${T('histAvg')}: ${avgS.toFixed(3)} · ${T('histMax')}: ${maxS.toFixed(3)}`;
+        statsEl.textContent=`${GC[game].name} · ${T('histMin')}: ${fmtS(minS)} · ${T('histAvg')}: ${fmtS(avgS)} · ${T('histMax')}: ${fmtS(maxS)}`;
       }
       const W=280,H=58,padX=10,padY=8;
       const flat=(maxS-minS)<1e-5;
@@ -1544,7 +1550,7 @@ function renderHistLog(){
       points.forEach(p=>{
         const dStr=new Date(p.date).toLocaleDateString(lang==='tr'?'tr-TR':'en-US',{month:'short',day:'numeric'});
         const gName=GC[p.game]?GC[p.game].name:p.game;
-        const tipText=`${gName} · ${p.rawSens.toFixed(3)} · ${dStr}`;
+        const tipText=`${gName} · ${fmtS(p.rawSens,p.game)} · ${dStr}`;
         svgHtml+=`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3" fill="var(--a)" stroke="#070708" stroke-width="1.2" style="cursor:pointer;" onclick="applyHistSens('${p.game}',${p.rawSens})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();applyHistSens('${p.game}',${p.rawSens});}" role="button" tabindex="0" aria-label="${tipText}">
           <title>${tipText} (${T('histLoadHint')})</title>
         </circle>`;
@@ -1570,7 +1576,7 @@ function renderHistLog(){
     html+=`<div class="hist-item" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" title="${T('histLoadHint')}" onclick="applyHistSens('${gKey}',${sVal})">
       <span style="color:rgba(255,255,255,.3);min-width:44px;">${dstr}</span>
       <span style="color:rgba(255,255,255,.35);flex:1;text-align:center;">${gName} · R${rNum}</span>
-      <span style="color:var(--a);font-weight:500;">${sVal.toFixed(3)} · ${cNum===null?'—':cNum}%</span>
+      <span style="color:var(--a);font-weight:500;">${fmtS(sVal,gKey)} · ${cNum===null?'—':cNum}%</span>
     </div>`;
   });
   $('histRows').innerHTML=html;
@@ -1579,7 +1585,7 @@ function renderHistLog(){
 function exportDataJSON(){
   try{
     const data={
-      version:document.querySelector('meta[name="version"]')?.content||'1.3.2',
+      version:document.querySelector('meta[name="version"]')?.content||'1.3.3',
       exportedAt:new Date().toISOString(),
       history:loadHistLog(),
       ui:_readUI(),
@@ -1715,8 +1721,8 @@ function checkSaved(){
     return;
   }
   $('sb').style.display='block';
-  $('sbv').textContent=sv.toFixed(3);
   const g=GC[s.game]?s.game:'cs2';
+  $('sbv').textContent=fmtS(sv,g);
   $('sbs').textContent=`${GC[g].name} · ${T('rLbl')} ${s.round||1} · ${((360/(GC[g].yaw*sv))/(s.dpi||800)*2.54).toFixed(1)} cm/360°`;
 }
 function resumeSession(){
@@ -1726,7 +1732,7 @@ function resumeSession(){
   const _sv=Number(s.sens);if(!(_sv>0))return;
   const _g=GC[s.game]?s.game:'cs2';
   lastAnalysis=null;
-  setGame(_g,true);$('id').value=s.dpi||800;$('is').value=_sv.toFixed(3);
+  setGame(_g,true);$('id').value=s.dpi||800;$('is').value=fmtS(_sv,_g);
   if(s.grip)setGripStyle(s.grip);
   // FOV restore (localStorage'dan — setGame default'u ezmişse koru)
   const _rfov=LS.get('sf_fov_'+_g)||LS.get('sf_fov');if(_rfov)$('if').value=_rfov;
@@ -1735,7 +1741,8 @@ function resumeSession(){
   hist=Array.isArray(s.hist)?s.hist.filter(r=>r&&Number(r.sens)>0):[];curRound=parseInt(s.round,10)||1;
   // Güven hesabının ölçüm noktaları (eski kayıtlarda yok → boş başlar)
   modObs={flick:[],grid:[],track:[]};
-  if(s.modObs&&typeof s.modObs==='object')MODES.forEach(m=>{
+  // Puanlama sürümü farklı eski kayıtların ölçümleri yeni ölçekle karışmasın (aralıklar korunur)
+  if(s.sv===SCORE_VER&&s.modObs&&typeof s.modObs==='object')MODES.forEach(m=>{
     if(Array.isArray(s.modObs[m]))modObs[m]=s.modObs[m].filter(o=>o&&isFinite(o.x)&&isFinite(o.y)&&o.y>=0).slice(-40).map(o=>({x:Number(o.x),y:Number(o.y)}));
   });
   // Per-mod state restore (yeni format) ya da eski format'tan reconstruct
@@ -1964,7 +1971,8 @@ const _mkAim=()=>({over:0,under:0,clean:0,n:0});
 let _aimTraj=[],_aimStats=_mkAim(),_sessAim=_mkAim(),_sessAimMid=_mkAim();
 const _hasTHREE=typeof THREE!=='undefined'; // CDN yüklenemediyse script burada çökmesin; initThree() kullanıcıya hata gösterir
 const _aimQ=_hasTHREE?new THREE.Quaternion():null,_aimE=_hasTHREE?new THREE.Euler(0,0,0,'YXZ'):null,_aimV=_hasTHREE?new THREE.Vector3():null;
-function _aimReset(){_aimTraj=[{t:performance.now(),yaw,pitch}];}
+let _aimMissRec=false; // bu yaklaşım hamlesi bir ıskada zaten değerlendirildi mi (çift sayımı önler)
+function _aimReset(){_aimTraj=[{t:performance.now(),yaw,pitch}];_aimMissRec=false;}
 function _aimOffset(P,yw,pt){
   _aimE.set(pt,yw,0,'YXZ');_aimQ.setFromEuler(_aimE).invert();
   _aimV.copy(P).sub(camera.position).applyQuaternion(_aimQ);
@@ -1999,6 +2007,36 @@ function _aimEvalHit(mesh){
   if(minS<-rAng*0.9)return 'over';
   if(s[end]>rAng*1.2)return 'under';
   return 'clean';
+}
+// Hedefin açısal yarıçapı (radyan)
+function _aimRad(mesh){
+  const r0=mesh.geometry?.parameters?.radius||0.3;
+  return Math.atan(r0/Math.max(0.1,mesh.position.distanceTo(camera.position)));
+}
+// ISKA ANALİZİ: ıska anında nişangâhın hedefe göre konumu, ilk hamle ekseninde ölçülür.
+// Hedefi geçip ateş etmek → overshoot, hedefe varmadan ateş etmek → undershoot.
+// Yana sapmalar ve hedefe hiç yaklaşılmadan yapılan atışlar yön sinyali sayılmaz.
+// near (0–1): ıskanın ne kadar kıl payı olduğu (hedef kenarı = 1, 3 yarıçap uzak = 0)
+function _aimEvalMiss(mesh){
+  const res={kind:null,near:0,d:Infinity};
+  if(!camera||!mesh||!_aimTraj.length)return res;
+  const P=mesh.position,rAng=_aimRad(mesh);
+  const oN=_aimOffset(P,yaw,pitch),dN=Math.hypot(oN[0],oN[1]);
+  res.d=dN/rAng;res.near=Math.max(0,Math.min(1,1-(dN-rAng)/(2*rAng)));
+  const o0=_aimOffset(P,_aimTraj[0].yaw,_aimTraj[0].pitch),d0=Math.hypot(o0[0],o0[1]);
+  if(d0<rAng*3||dN>d0*0.6||dN>rAng*6)return res; // anlamlı yaklaşım yok / hedefle ilgisiz atış
+  const ux=o0[0]/d0,uy=o0[1]/d0;
+  const sN=o0[0]===0&&o0[1]===0?0:oN[0]*ux+oN[1]*uy; // >0: hedefin önünde kaldı, <0: hedefi geçti
+  const pN=Math.abs(-oN[0]*uy+oN[1]*ux);
+  if(pN>Math.abs(sN))return res; // ağırlıklı olarak yana sapma
+  res.kind=sN<0?'over':'under';
+  return res;
+}
+// Iskayı kaydet ve kıl payı ıskaya daha az ceza ver (tam ceza × 0.5–1)
+function _aimMiss(mesh,basePen){
+  const ev=mesh?_aimEvalMiss(mesh):{kind:null,near:0};
+  if(ev.kind&&!_aimMissRec){_aimRecord(ev.kind);_aimMissRec=true;}
+  return Math.round(basePen*(1-0.5*ev.near));
 }
 function _aimRecord(kind){
   if(!kind)return;
@@ -2037,7 +2075,7 @@ function schedJ(mode,label){
 const rc2=_hasTHREE?new THREE.Raycaster():null;let curScore=0,onT=false;
 let cMode='flick';
 // Track on-target yüzdesi
-let _trackFrames=0,_trackOnFrames=0;
+let _trackFrames=0,_trackOnFrames=0,_trackQ=0; // _trackQ: mesafeye göre kalite toplamı (hedefte=1, yakınında kısmi)
 let _sessTrackFrames=0,_sessTrackOnFrames=0; // session boyunca kümülatif (3 takip testi)
 let _lastRenderTime=performance.now();
 
@@ -2086,7 +2124,11 @@ function doRender(){
     if(phaseScoreActive){
       _trackFrames++;_sessTrackFrames++;
       if(onT){
-        _trackOnFrames++;_sessTrackOnFrames++;
+        _trackOnFrames++;_sessTrackOnFrames++;_trackQ+=1;
+      } else {
+        // Hedefin hemen yanında kalmak tamamen kaçırmakla aynı sayılmasın: kenarda 0.5, 3 yarıçap uzakta 0
+        const rA=_aimRad(tM),o=_aimOffset(tM.position,yaw,pitch);
+        _trackQ+=0.5*Math.max(0,Math.min(1,1-(Math.hypot(o[0],o[1])-rA)/(2*rA)));
       }
     }
     if(onT){
@@ -2098,7 +2140,8 @@ function doRender(){
     // HUD: puan + on-target %
     const pct=_trackFrames>0?(_trackOnFrames/_trackFrames):0;
     const activeDur=typeof currentPhaseActiveDur!=='undefined'?currentPhaseActiveDur:12;
-    curScore=pct*BASE_CAP.track*(activeDur/12);
+    const qPct=_trackFrames>0?Math.min(1,_trackQ/_trackFrames):0;
+    curScore=qPct*BASE_CAP.track*(activeDur/12);
     if(phaseScoreActive){
       $('hv-sc').textContent=`${Math.floor(curScore)} (${Math.round(pct*100)}%)`;
     }
@@ -2405,7 +2448,7 @@ document.addEventListener('mousemove',e=>{
         :`<span style="color:rgba(255,255,255,.5);">${lang==='tr'?'Kaydırmaya devam edin...':'Keep sliding...'}</span>`;
       liveEl.innerHTML=liveSens>0
         ?`<div>${lang==='tr'?'Kaydırma Mesafesi':'Swipe Distance'}: <span style="font-weight:700;color:var(--tb);">${swipeCm.toFixed(1)} cm</span> · ${statusBadge}</div>`
-         +`<div style="margin-top:4px;font-size:11px;">${lang==='tr'?'Bu mesafe = 360° için Sens':'Sens for 360°'}: <span style="font-weight:700;color:var(--a);">${liveSens.toFixed(3)}</span></div>`
+         +`<div style="margin-top:4px;font-size:11px;">${lang==='tr'?'Bu mesafe = 360° için Sens':'Sens for 360°'}: <span style="font-weight:700;color:var(--a);">${fmtS(liveSens)}</span></div>`
         :'...';
     }
     const scale=GC[game].yaw*gS()*(Math.PI/180);
@@ -2478,7 +2521,7 @@ document.addEventListener('mousedown',e=>{
         if(phaseScoreActive){
           curScore+=speedBonus;hits++;_streak++;if(_streak>_maxStreak)_maxStreak=_streak;
           if(elapsed>50&&elapsed<2000)_hitTimes.push(elapsed);
-          _aimRecord(_aimEvalHit(item.mesh));
+          if(!_aimMissRec)_aimRecord(_aimEvalHit(item.mesh));
         }
         _aimReset();
         playHit();showFB(_streak>=3?`+ 🔥${_streak}x`:'+',true);
@@ -2513,7 +2556,10 @@ document.addEventListener('mousedown',e=>{
     if(!hitFound){
       _streak=0;
       if(phaseScoreActive){
-        curScore=Math.max(0,curScore-200);miss++;
+        // En yakın aktif hedefe göre ıska analizi
+        let nm=null,nd=Infinity;
+        activeTargets.forEach(it=>{const o=_aimOffset(it.mesh.position,yaw,pitch);const d=Math.hypot(o[0],o[1])/_aimRad(it.mesh);if(d<nd){nd=d;nm=it.mesh;}});
+        curScore=Math.max(0,curScore-_aimMiss(nm,200));miss++;
       }
       playMiss();showFB('✕',false);
     }
@@ -2529,7 +2575,7 @@ document.addEventListener('mousedown',e=>{
         curScore+=500;hits++;_streak++;if(_streak>_maxStreak)_maxStreak=_streak;
         const elFlick=Math.round(performance.now()-_flickSpawnTime);
         if(elFlick>50&&elFlick<2500)_hitTimes.push(elFlick);
-        _aimRecord(_aimEvalHit(m));
+        if(!_aimMissRec)_aimRecord(_aimEvalHit(m));
       }
       h=true;playHit();showFB(_streak>=3?`+ 🔥${_streak}x`:'+',true);
       spawnS(true,curLabel);schedJ(cMode,curLabel);
@@ -2539,7 +2585,7 @@ document.addEventListener('mousedown',e=>{
   if(!h){
     _streak=0;
     if(phaseScoreActive){
-      curScore=Math.max(0,curScore-125);miss++;
+      curScore=Math.max(0,curScore-_aimMiss(tM,125));miss++;
     }
     playMiss();showFB('✕',false);
   }
@@ -2562,11 +2608,11 @@ window.addEventListener('keydown',e=>{
       const dir=(e.key===']'||e.key==='ArrowUp')?1:-1;
       const c=GC[game];
       curTS=Math.max(c.sensMin,Math.min(c.sensMax,curTS+dir*step));
-      $('is').value=curTS.toFixed(3);
+      $('is').value=fmtS(curTS);
       updPv();
-      $('hv-s').textContent=curTS.toFixed(3);
+      $('hv-s').textContent=fmtS(curTS);
       $('hv-cm').textContent=cm360(curTS,gD()).toFixed(1);
-      showFB(curTS.toFixed(3),true,450);
+      showFB(fmtS(curTS),true,450);
       return;
     }
   }
@@ -2657,11 +2703,11 @@ function pauseG(){
   });
   if(wSum<0.01)best=(lo+hi)/2;else best=best/wSum;
   best=Math.max(GC[game].sensMin,Math.min(GC[game].sensMax,best));
-  $('pmv-r').textContent=curRound;$('pmv-b').textContent=best.toFixed(3);$('pmv-cm').textContent=cm360(best,gD()).toFixed(1);
+  $('pmv-r').textContent=curRound;$('pmv-b').textContent=fmtS(best);$('pmv-cm').textContent=cm360(best,gD()).toFixed(1);
   // Faz ilerlemesi
   const _phEl=$('pmv-ph');if(_phEl){const _phV=parseInt($('hv-ph')?.textContent)||0;_phEl.textContent=_phV?`${_phV}/${currentPhaseTotal}`:'-';}
   showMenu('pm');
-  save({game,dpi:gD(),sens:best,round:curRound,lo,hi,hist,modLo,modHi,modInitRange,modObs,grip:gripStyle});
+  save({game,dpi:gD(),sens:best,round:curRound,lo,hi,hist,modLo,modHi,modInitRange,modObs,sv:SCORE_VER,grip:gripStyle});
   // Lock'u BIRAKMIYORUZ — resume'da drift olmaz
 }
 function resumeGame(){
@@ -2751,7 +2797,7 @@ function startPractice(mode){
   hideAll();
   isPractice=true;_quitEarly=false;_endEarly=false;isPaused=false;_streak=0;_maxStreak=0;_hitTimes=[];
   cMode=mode;curTS=gS();curScore=0;hits=0;miss=0;onT=false;
-  _trackFrames=0;_trackOnFrames=0;phaseScoreActive=true;curLabel='FREE';
+  _trackFrames=0;_trackOnFrames=0;_trackQ=0;phaseScoreActive=true;curLabel='FREE';
   const modeIdx=['flick','grid','track'].indexOf(mode);
   $('hud').style.display='block';$('pi').style.display='none';$('bbar').style.display='block';
   $('pb').style.width='100%';
@@ -2759,7 +2805,7 @@ function startPractice(mode){
   $('hl-sc').textContent=mode==='track'?(lang==='tr'?'Takip Puanı':'Track Score'):T('scLbl');
   $('hv-r').textContent='—';
   $('hv-ph').textContent='FREE';
-  $('hv-s').textContent=curTS.toFixed(3);
+  $('hv-s').textContent=fmtS(curTS);
   $('hv-cm').textContent=cm360(curTS,gD()).toFixed(1);
   $('hv-sc').textContent='0';
   const timerEl=$('hud-timer');
@@ -2876,7 +2922,7 @@ function openABModal(){
     const mult=sNew>(game==='val'?0.45:1.5)?0.82:1.22;
     sOld=sNew*mult;
   }
-  sOld=Math.max(c.sensMin,Math.min(c.sensMax,Number(sOld.toFixed(3))));
+  sOld=Math.max(c.sensMin,Math.min(c.sensMax,roundS(sOld)));
   _abSwapped=Math.random()<0.5;
   _abSensA=_abSwapped?sOld:sNew;
   _abSensB=_abSwapped?sNew:sOld;
@@ -2895,20 +2941,20 @@ function closeABModal(){
 function applyABWinner(){
   if(_abWinnerSens){
     const c=GC[game],dpi=gD();
-    const wSens=Math.max(c.sensMin,Math.min(c.sensMax,_abWinnerSens));
-    $('is').value=wSens.toFixed(3);
+    const wSens=roundS(Math.max(c.sensMin,Math.min(c.sensMax,_abWinnerSens)));
+    $('is').value=fmtS(wSens);
     updPv();
     if(_lastResult){
       _lastResult.sens=wSens;
       _lastResult.cm=cm360(wSens,dpi);
-      _lastResult.oppSens=(wSens*c.convF).toFixed(3);
+      _lastResult.oppSens=fmtS(wSens*c.convF,oppG());
       _lastResult.dpi=dpi;
     }
     if($('rr').style.display==='block'){
-      if($('rr-m'))$('rr-m').textContent=wSens.toFixed(3);
+      if($('rr-m'))$('rr-m').textContent=fmtS(wSens);
       if($('rr-e'))$('rr-e').textContent=Math.round(wSens*dpi);
       if($('rr-cm'))$('rr-cm').textContent=cm360(wSens,dpi).toFixed(2);
-      if($('rr-cv'))$('rr-cv').textContent=(wSens*c.convF).toFixed(3);
+      if($('rr-cv'))$('rr-cv').textContent=fmtS(wSens*c.convF,oppG());
     }
     const saved=load();
     if(saved){
@@ -3003,8 +3049,8 @@ function startABTest(){
       const hitLbl=lang==='tr'?'vuruş':'hits';
       const accStrA=lang==='tr'?`%${_abResA.acc}`:`${_abResA.acc}%`;
       const accStrB=lang==='tr'?`%${_abResB.acc}`:`${_abResB.acc}%`;
-      $('ab-stat-a').innerHTML=`<strong>Sens A</strong> (${labelSensA}): <strong>${accStrA}</strong> (${_abResA.hits} ${hitLbl})<br><small style="color:var(--a);font-weight:600;">${_abSensA.toFixed(3)}</small>`;
-      $('ab-stat-b').innerHTML=`<strong>Sens B</strong> (${labelSensB}): <strong>${accStrB}</strong> (${_abResB.hits} ${hitLbl})<br><small style="color:var(--a);font-weight:600;">${_abSensB.toFixed(3)}</small>`;
+      $('ab-stat-a').innerHTML=`<strong>Sens A</strong> (${labelSensA}): <strong>${accStrA}</strong> (${_abResA.hits} ${hitLbl})<br><small style="color:var(--a);font-weight:600;">${fmtS(_abSensA)}</small>`;
+      $('ab-stat-b').innerHTML=`<strong>Sens B</strong> (${labelSensB}): <strong>${accStrB}</strong> (${_abResB.hits} ${hitLbl})<br><small style="color:var(--a);font-weight:600;">${fmtS(_abSensB)}</small>`;
       
       let winnerSens=_abSensA;
       if(Math.abs(_abResA.acc-_abResB.acc)<3){
@@ -3029,7 +3075,7 @@ function startABTest(){
 
 function testResultInPractice(){
   if(_lastResult&&_lastResult.sens){
-    $('is').value=_lastResult.sens.toFixed(3);
+    $('is').value=fmtS(_lastResult.sens);
     updPv();
   }
   startPractice('flick');
@@ -3055,7 +3101,7 @@ function finCalib(cancelled=false){
     const clampedSens=Math.min(Math.max(rawSens,GC[game].sensMin),GC[game].sensMax);
     const isEl=$('is');
     if(isEl){
-      isEl.value=clampedSens.toFixed(3);
+      isEl.value=fmtS(clampedSens);
       isEl.style.borderColor='var(--a2)';
       setTimeout(()=>{isEl.style.borderColor='';},800);
     }
@@ -3450,7 +3496,7 @@ function startRound(){
     hi=MODES.reduce((s,m)=>s+modHi[m]*(MODE_W[m]||1/3),0);
     hist.push({round:curRound,sens:finalS,totalSc,lo,hi,conf,modeMids:lastAnalysis.mids,agreement:lastAnalysis.agreement,stability:lastAnalysis.stability});
     if(hist.length>12)hist=hist.slice(-12);
-    save({game,dpi:gD(),sens:finalS,round:_endEarly?curRound:curRound+1,lo,hi,hist,modLo,modHi,modInitRange,modObs,grip:gripStyle});
+    save({game,dpi:gD(),sens:finalS,round:_endEarly?curRound:curRound+1,lo,hi,hist,modLo,modHi,modInitRange,modObs,sv:SCORE_VER,grip:gripStyle});
     if(_phasesDone>0)pushHistLog({date:Date.now(),game,sens:finalS,conf,round:curRound}); // hiç faz bitmediyse ölçüm yok → kalıcı geçmişe yazma
 
     active=false;clearTimeout(_jt);
@@ -3523,7 +3569,7 @@ function copyMainSens(){
 
 function shareResult(){
   if(!_lastResult)return;
-  const txt=T('shareTxt',_lastResult.game,_lastResult.sens.toFixed(3),_lastResult.cm.toFixed(1),Math.round(_lastResult.conf),_lastResult.oppGame,_lastResult.oppSens,_lastResult.dpi,_lastResult.reflex);
+  const txt=T('shareTxt',_lastResult.game,fmtS(_lastResult.sens,_lastResult.gk),_lastResult.cm.toFixed(1),Math.round(_lastResult.conf),_lastResult.oppGame,_lastResult.oppSens,_lastResult.dpi,_lastResult.reflex);
   copyToClipboard(txt).then(()=>{
     const el=$('lsh');if(!el)return;
     el.textContent=T('shared');
@@ -3598,7 +3644,7 @@ function downloadResultCard(){
 
     ctx.font='900 132px Barlow, sans-serif';
     ctx.fillStyle='#eeeef8';
-    ctx.fillText(_lastResult.sens.toFixed(3),60,196);
+    ctx.fillText(fmtS(_lastResult.sens,_lastResult.gk),60,196);
 
     // Eşdeğer Oyun Kartı
     ctx.fillStyle='rgba(255,255,255,0.03)';
@@ -3664,7 +3710,7 @@ function downloadResultCard(){
     const modeLabels={flick:'FLICK',grid:'GRIDSHOT',track:lang==='tr'?'TAKİP':'TRACKING'};
     MODES.forEach((m,idx)=>{
       const my=ry+66+idx*60;
-      const mVal=(analysis.mids?.[m]??modeMid(m)).toFixed(3);
+      const mVal=fmtS(analysis.mids?.[m]??modeMid(m),_lastResult.gk);
       const mConf=Math.round(analysis.confs?.[m]??modeConf(m));
       ctx.font='500 14px "DM Mono", monospace';
       ctx.fillStyle='rgba(255,255,255,0.7)';
@@ -3694,7 +3740,7 @@ function downloadResultCard(){
       const url=URL.createObjectURL(blob);
       const a=document.createElement('a');
       a.href=url;
-      a.download=`sensfinder-${game}-${_lastResult.sens.toFixed(3)}.png`;
+      a.download=`sensfinder-${_lastResult.gk}-${fmtS(_lastResult.sens,_lastResult.gk)}.png`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -3710,7 +3756,7 @@ function downloadResultCard(){
 
 function copyConsoleCmd(){
   if(!_lastResult)return;
-  const cmd=game==='cs2'?`sensitivity ${_lastResult.sens.toFixed(3)}`:_lastResult.sens.toFixed(3);
+  const cmd=_lastResult.gk==='cs2'?`sensitivity ${fmtS(_lastResult.sens,'cs2')}`:fmtS(_lastResult.sens,_lastResult.gk);
   copyToClipboard(cmd).then(()=>{
     const el=$('lcmd');if(!el)return;
     el.textContent=`✓ ${cmd}`;
@@ -3733,7 +3779,7 @@ function runH(sens,label,mode,phIdx,totalPhases,cfg){
     _resT=resolve;
     showSOv(sens,label,mode,phIdx,totalPhases,cfg,()=>{
       curTS=sens;curScore=0;hits=0;miss=0;onT=false;phaseScoreActive=false;_streak=0;
-      _trackFrames=0;_trackOnFrames=0;_aimStats=_mkAim();
+      _trackFrames=0;_trackOnFrames=0;_trackQ=0;_aimStats=_mkAim();
       _curSwipeX=0;_curSwipeAbsY=0;_curSwipeDir=0;_lastMoveT=0;_aimReset();
       currentPhaseActiveDur=cfg.activeDur;
       // Her faz başında kamerayı merkeze hizala (önceki fazdan kalan açı sapmasını sıfırla)
@@ -3748,7 +3794,7 @@ function runH(sens,label,mode,phIdx,totalPhases,cfg){
       $('hv-ph').textContent=`${phIdx}/${totalPhases}`;
       if(window._hudTimer)clearInterval(window._hudTimer);
       window._hudTimer=null;
-      $('hv-s').textContent=sens.toFixed(3);
+      $('hv-s').textContent=fmtS(sens);
       $('hv-cm').textContent=cm360(sens,gD()).toFixed(1);$('hv-sc').textContent='0';
       const timerEl=$('hud-timer');
       if(timerEl){timerEl.textContent=((cfg.activeDur+cfg.warmupDur)).toFixed(1)+'s';timerEl.style.color='var(--tb)';}
@@ -3819,7 +3865,7 @@ function showSOv(sens,label,mode,phIdx,totalPhases,cfg,cb){
     const _swCm=$('sw-cm');if(_swCm)_swCm.textContent='—';
   } else {
     $('sw-ey').textContent=label==='LOW'?T('eyLow'):label==='HIGH'?T('eyHigh'):T('eyMid');
-    $('sw-sn').textContent=sens.toFixed(3);
+    $('sw-sn').textContent=fmtS(sens);
     $('sw-tg').textContent=T('tag'+['F','G','T'][['flick','grid','track'].indexOf(mode)]);
     const _swCm=$('sw-cm');if(_swCm)_swCm.textContent=cm360(sens,gD()).toFixed(1)+' cm/360°';
   }
@@ -3893,13 +3939,14 @@ function updDots(act){const dots=document.querySelectorAll('#idots .idot');dots.
 // ─── ROUND RESULT ───
 function showRR(sens,h,miss_,conf,trkOn=0,trkTot=0){
   const c=GC[game];const dpi=gD();
-  const _cvVal=(sens*c.convF).toFixed(3);
+  sens=roundS(sens); // oyunda girilebilecek değere yuvarla; eDPI, cm/360° ve kopyalanan değer bununla tutarlı olsun
+  const _cvVal=fmtS(sens*c.convF,oppG());
   const avgReflex=_hitTimes.length>0?Math.round(_hitTimes.reduce((a,b)=>a+b,0)/_hitTimes.length):null;
-  _lastResult={sens,cm:cm360(sens,dpi),conf,game:c.name,oppGame:c.opp,oppSens:_cvVal,dpi,reflex:avgReflex};
+  _lastResult={sens,gk:game,cm:cm360(sens,dpi),conf,game:c.name,oppGame:c.opp,oppSens:_cvVal,dpi,reflex:avgReflex};
   $('rr-ey').textContent=T('rrEy',curRound);
   if(window._cuTimer)clearInterval(window._cuTimer);
   window._cuTimer=null;
-  $('rr-m').textContent=sens.toFixed(3);
+  $('rr-m').textContent=fmtS(sens);
   $('rr-u').textContent=T('rrU',c.name);
   $('rr-e').textContent=Math.round(sens*dpi);
   $('rr-cm').textContent=cm360(sens,dpi).toFixed(2);
@@ -3914,7 +3961,7 @@ function showRR(sens,h,miss_,conf,trkOn=0,trkTot=0){
   }
   $('rr-a').textContent=accParts.length>0?accParts.join(' · '):'—';
   const rrREl=$('rr-r');if(rrREl)rrREl.textContent=avgReflex?avgReflex+' ms':'—';
-  $('is').value=sens.toFixed(3);
+  $('is').value=fmtS(sens);
   updPv();
   $('rr-al').textContent=T('rrAl');
   $('rr-cl').textContent=T('rrCl',c.opp);
@@ -3967,7 +4014,7 @@ function showRR(sens,h,miss_,conf,trkOn=0,trkTot=0){
     const mConf=Math.round(analysis.confs?.[m]??modeConf(m));
     const barW=mConf;
     const mName=modeNames[m]?.[lang]||m;
-    mbHtml+=`<div class="mb-row"><span class="mb-tag">${mName}</span><div class="mb-bar"><div class="mb-fill" style="width:${barW}%"></div></div><span class="mb-val">${mid.toFixed(3)}</span><span class="mb-conf">${mConf}%</span></div>`;
+    mbHtml+=`<div class="mb-row"><span class="mb-tag">${mName}</span><div class="mb-bar"><div class="mb-fill" style="width:${barW}%"></div></div><span class="mb-val">${fmtS(mid)}</span><span class="mb-conf">${mConf}%</span></div>`;
   });
   mbHtml+=`<div class="mb-row"><span class="mb-tag">${lang==='tr'?'Uyum':'Agree'}</span><div class="mb-bar"><div class="mb-fill" style="width:${Math.round(analysis.agreement)}%"></div></div><span class="mb-val">${Math.round(analysis.agreement)}%</span><span class="mb-conf"></span></div>`;
   mbHtml+=`<div class="mb-row"><span class="mb-tag">${lang==='tr'?'Stabil':'Stable'}</span><div class="mb-bar"><div class="mb-fill" style="width:${Math.round(analysis.stability)}%"></div></div><span class="mb-val">${Math.round(analysis.stability)}%</span><span class="mb-conf"></span></div>`;
@@ -4028,7 +4075,7 @@ function showRR(sens,h,miss_,conf,trkOn=0,trkTot=0){
     const diff=i>0?r.sens-hist[i-1].sens:0;
     const _thr=GC[game].sensMax*.008; // oyuna göre adaptif eşik
     const arr=i>0&&Math.abs(diff)>_thr?(diff>0?' ↑':' ↓'):'';
-    html+=`<div class="rh-row"><span class="rh-n">${r.round}</span><div class="rh-bar"><div class="rh-fill" style="width:${w}%"></div><div class="rh-mk" style="left:${mk}%"></div></div><span class="rh-val">${r.sens.toFixed(3)}${arr}</span></div>`;
+    html+=`<div class="rh-row"><span class="rh-n">${r.round}</span><div class="rh-bar"><div class="rh-fill" style="width:${w}%"></div><div class="rh-mk" style="left:${mk}%"></div></div><span class="rh-val">${fmtS(r.sens)}${arr}</span></div>`;
   });
   $('rh-rows').innerHTML=html;
 
@@ -4148,7 +4195,7 @@ updPv();checkSaved();renderHistLog();
     const nextVal=curVal+(e.deltaY<0?step:-step);
     if(id==='is'){
       const c=GC[game];
-      $(id).value=Math.max(c.sensMin,Math.min(c.sensMax,nextVal)).toFixed(3);
+      $(id).value=fmtS(Math.max(c.sensMin,Math.min(c.sensMax,nextVal)));
     } else {
       $(id).value=Math.max(100,Math.min(32000,Math.round(nextVal)));
     }
