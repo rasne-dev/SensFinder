@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="version" content="1.3.1">
+<meta name="version" content="1.3.2">
 <title>SensFinder — CS2 & Valorant</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -699,16 +699,18 @@ const L={
     msHigh:(r)=>`Tur ${r} tamam — yüksek güven. Bu sonuç oldukça güvenilir.`,
     msMid:(r)=>`Tur ${r} tamam — orta güven. 1-2 tur daha aralığı netleştirir.`,
     msLow:(r)=>`Tur ${r} tamam — düşük güven. Daha kesin sonuç için devam et.`,
-    msEq:`Aralık daralmıyor — bu sens etrafındaki değerler senin için fark etmiyor olabilir.`,
+    msDriftUp:'En iyi skorların test edilen aralığın üst ucunda — ideal sensin daha yüksek olabilir, aralık o yöne genişletildi. 1–2 tur daha oyna.',
+    msDriftDown:'En iyi skorların test edilen aralığın alt ucunda — ideal sensin daha düşük olabilir, aralık o yöne genişletildi. 1–2 tur daha oyna.',
+    msEq:`Skorların sense belirgin tepki vermiyor — bu civardaki değerler senin için fark etmiyor olabilir.`,
     cpHint:'↑ kopyalamak için tıkla',
     histTi:'Son Sonuçların',
     kbHint:'⌨ Boşluk başlat · M ses · F tam ekran · ESC duraklat',
-    estDur:(m)=>`~${m} dk sürer (3 mod × isabet/hız testi)`,
+    estDur:(m)=>`~${m} dk sürer (3 mod × isabet/hız testi; kararsız ölçümler bir kez tekrarlanır)`,
     shareBtn:'📋 Sonucu paylaş',
     imgBtn:'🖼️ Görsel Kart',
     imgSaved:'✓ Görsel İndirildi!',
     cmdBtn:'💻 Konsol Komutu',
-    shared:'✓ Kopyalandı!',
+    shared:'✓ Kopyalandı!',copyFail:'⚠️ Kopyalanamadı — değeri elle seçip kopyalayın.',noMeasure:'Hiçbir aşama tamamlanmadı — ölçüm yapılmadı, oturum kaydedilmedi.',
     lockTi:'TIKLA VE OYNA',
     lockSu:'Nişan alabilmek ve fareyi kilitlemek için tıkla',
     warmup:'Isınma',
@@ -855,17 +857,19 @@ const L={
     msHigh:(r)=>`Round ${r} done — high confidence. This result is quite reliable.`,
     msMid:(r)=>`Round ${r} done — moderate confidence. 1-2 more rounds will narrow it down.`,
     msLow:(r)=>`Round ${r} done — low confidence. Keep going for a more precise result.`,
-    msEq:`Range isn't narrowing — values around this sens may feel equally good to you.`,
+    msDriftUp:'Your best scores were at the top of the tested range — your ideal sens may be higher; the range was widened that way. Play 1–2 more rounds.',
+    msDriftDown:'Your best scores were at the bottom of the tested range — your ideal sens may be lower; the range was widened that way. Play 1–2 more rounds.',
+    msEq:`Your scores don't clearly respond to sens — values around this one may feel equally good to you.`,
     cpHint:'↑ click to copy',
     histTi:'Recent Results',
     kbHint:'⌨ Space start · M sound · F fullscreen · ESC pause',
-    estDur:(m)=>`~${m} min (3 modes × accuracy/speed tests)`,
+    estDur:(m)=>`~${m} min (3 modes × accuracy/speed tests; unclear results are re-tested once)`,
     shareTxt:(g,s,cm,c,og,os,d,r)=>`🎯 SensFinder Result:\n🎮 ${g}: ${s} (${d} DPI · ${cm} cm/360°)\n🔄 ${og} Equivalent: ${os}\n⭐ Confidence: ${c}%${r?`\n⚡ Avg Reflex: ${r}ms`:''}\nhttps://rasne-dev.github.io/SensFinder/?game=${g==='Valorant'?'val':'cs2'}&dpi=${d}&sens=${s}`,
     shareBtn:'📋 Share result',
     imgBtn:'🖼️ Image Card',
     imgSaved:'✓ Image Saved!',
     cmdBtn:'💻 Console Cmd',
-    shared:'✓ Copied!',
+    shared:'✓ Copied!',copyFail:'⚠️ Copy failed — select the value and copy it manually.',noMeasure:'No phase was completed — nothing measured, session not saved.',
     lockTi:'CLICK TO PLAY',
     lockSu:'Click anywhere to lock mouse and aim',
     warmup:'Warmup',
@@ -992,7 +996,7 @@ const L={
     ftAdsCs2:(dg)=>`Scoped (CS2): zoom_sensitivity_ratio ${dg==='wrist'?'0.818933 (0% monitor match — wrist micro-aim)':'1.00 (default) or 0.818933 (0% monitor match)'}`,
     ftAdsVal:(dg)=>`Scoped (Valorant): Scoped Multiplier ${dg==='wrist'?'0.819 (CS2 AWP feel) or 0.747 (Operator 0% match)':'1.00 (default) or 0.873 (Rifle 1.25x 0% match)'}`,}
 };
-let lang=LS.get('sf_lang')||(navigator.language.startsWith('tr')?'tr':'en');
+let lang=LS.get('sf_lang')||(String(navigator.language||'').startsWith('tr')?'tr':'en');
 const $=id=>document.getElementById(id);
 function T(k,...a){const v=L[lang][k];return typeof v==='function'?v(...a):(v??k);}
 function setLang(l){
@@ -1434,7 +1438,7 @@ function copyConvItem(btn,val){
       btn.style.borderColor='';
       btn.style.color='';
     },1200);
-  }).catch(()=>{});
+  }).catch(()=>showFB(T('copyFail'),false,2600));
 }
 
 const _warmupCfg={
@@ -1575,7 +1579,7 @@ function renderHistLog(){
 function exportDataJSON(){
   try{
     const data={
-      version:document.querySelector('meta[name="version"]')?.content||'1.3.1',
+      version:document.querySelector('meta[name="version"]')?.content||'1.3.2',
       exportedAt:new Date().toISOString(),
       history:loadHistLog(),
       ui:_readUI(),
@@ -1605,7 +1609,7 @@ function exportDataJSON(){
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
     showFB('✓ '+T('expBtn'),true,2000);
   }catch(e){
     showFB(T('expErr'),false,2800);
@@ -1713,7 +1717,7 @@ function checkSaved(){
   $('sb').style.display='block';
   $('sbv').textContent=sv.toFixed(3);
   const g=GC[s.game]?s.game:'cs2';
-  $('sbs').textContent=`${GC[g].name} · Round ${s.round||1} · ${((360/(GC[g].yaw*sv))/(s.dpi||800)*2.54).toFixed(1)} cm/360°`;
+  $('sbs').textContent=`${GC[g].name} · ${T('rLbl')} ${s.round||1} · ${((360/(GC[g].yaw*sv))/(s.dpi||800)*2.54).toFixed(1)} cm/360°`;
 }
 function resumeSession(){
   if(_roundRunning)return;
@@ -1728,7 +1732,12 @@ function resumeSession(){
   const _rfov=LS.get('sf_fov_'+_g)||LS.get('sf_fov');if(_rfov)$('if').value=_rfov;
   updPv();
   $('sb').style.display='none';
-  hist=Array.isArray(s.hist)?s.hist:[];curRound=parseInt(s.round,10)||1;
+  hist=Array.isArray(s.hist)?s.hist.filter(r=>r&&Number(r.sens)>0):[];curRound=parseInt(s.round,10)||1;
+  // Güven hesabının ölçüm noktaları (eski kayıtlarda yok → boş başlar)
+  modObs={flick:[],grid:[],track:[]};
+  if(s.modObs&&typeof s.modObs==='object')MODES.forEach(m=>{
+    if(Array.isArray(s.modObs[m]))modObs[m]=s.modObs[m].filter(o=>o&&isFinite(o.x)&&isFinite(o.y)&&o.y>=0).slice(-40).map(o=>({x:Number(o.x),y:Number(o.y)}));
+  });
   // Per-mod state restore (yeni format) ya da eski format'tan reconstruct
   if(s.modLo&&s.modHi&&MODES.every(m=>isFinite(s.modLo[m])&&isFinite(s.modHi[m])&&s.modLo[m]>0&&s.modHi[m]>s.modLo[m])){
     modLo=s.modLo;modHi=s.modHi;
@@ -2652,7 +2661,7 @@ function pauseG(){
   // Faz ilerlemesi
   const _phEl=$('pmv-ph');if(_phEl){const _phV=parseInt($('hv-ph')?.textContent)||0;_phEl.textContent=_phV?`${_phV}/${currentPhaseTotal}`:'-';}
   showMenu('pm');
-  save({game,dpi:gD(),sens:best,round:curRound,lo,hi,hist,modLo,modHi,modInitRange,grip:gripStyle});
+  save({game,dpi:gD(),sens:best,round:curRound,lo,hi,hist,modLo,modHi,modInitRange,modObs,grip:gripStyle});
   // Lock'u BIRAKMIYORUZ — resume'da drift olmaz
 }
 function resumeGame(){
@@ -2818,7 +2827,7 @@ function showWarmupSummary(accPct,h,m,tot,bestStreak,avgRfx,sc,durSec=0){
   const isTrk=cMode==='track';
   $('wsum-l-acc').textContent=isTrk?T('wMetricTrackAcc'):T('wMetricAcc');
   $('wsum-l-hits').textContent=isTrk?T('wMetricTrackTime'):T('wMetricHits');
-  $('wsum-v-acc').textContent=`%${accPct}`;
+  $('wsum-v-acc').textContent=lang==='tr'?`%${accPct}`:`${accPct}%`;
   if(isTrk){
     const totS=durSec>0?durSec:Math.max(0.1,_trackFrames/60);
     const ratio=_trackFrames>0?(_trackOnFrames/_trackFrames):0;
@@ -3105,21 +3114,56 @@ function updEstDur(){
   el.textContent=T('estDur',min);
 }
 
-let modLo={},modHi={},modInitRange={};
+let modLo={},modHi={},modInitRange={},modObs={flick:[],grid:[],track:[]};
+let _phasePlan=[]; // turdaki fazların mod sırası (kararsız ölçüm tekrarıyla uzayabilir)
+let _roundExp=0;   // turdaki uç genişletmelerin toplam yönü (+ yukarı, - aşağı)
 let curRound=1,hist=[],_resT=null;
 let lo=0,hi=0;
 let phaseScoreActive=false,lastAnalysis=null,currentPhaseTotal=9;
 
 function modeMid(m){return ((modLo[m]||0)+(modHi[m]||0))/2;}
-function modeRangeConf(m){
-  const span=Math.max(0,(modHi[m]||0)-(modLo[m]||0));
-  const init=Math.max(span,modInitRange[m]||0.001);
-  return Math.max(0,Math.min(100,(1-span/init)*100));
+// ─── GÜVEN: ölçüm verisine dayalı (aralığın daralmasına değil) ───
+// Her mod için tüm fazların (ln sens, saniye başı skor) noktalarına ikinci derece eğri oturtulur.
+// Belirgin bir tepe varsa tepe konumunun standart hatası güveni belirler; skor sense bağlı değilse
+// (yalnızca gürültü) eğri düz/ters çıkar ve güven düşük kalır.
+const FIT_SIG0=0.15,FIT_NU0=3; // önsel: tek denemede ~%15 skor oynaması (az veriyle aşırı iyimserliği önler)
+const FIT_SE_HALF=0.12;        // tepe konumu ±%12 belirsizlikte güven = %50
+function _inv3(A){
+  const [a,b,c]=A[0],[d,e,f]=A[1],[g,h,i]=A[2];
+  const C0=e*i-f*h,C1=-(d*i-f*g),C2=d*h-e*g,det=a*C0+b*C1+c*C2;
+  if(!isFinite(det)||Math.abs(det)<1e-12)return null;
+  return [[C0/det,-(b*i-c*h)/det,(b*f-c*e)/det],[C1/det,(a*i-c*g)/det,-(a*f-c*d)/det],[C2/det,-(a*h-b*g)/det,(a*e-b*d)/det]];
+}
+function _fitPeak(obs){
+  if(!Array.isArray(obs)||obs.length<3)return null;
+  const n=obs.length,my=obs.reduce((s,o)=>s+o.y,0)/n,mx=obs.reduce((s,o)=>s+o.x,0)/n;
+  if(!(my>0))return null;
+  const S=[[0,0,0],[0,0,0],[0,0,0]],T=[0,0,0];
+  let uMin=Infinity,uMax=-Infinity;
+  obs.forEach(o=>{const u=o.x-mx,v=[1,u,u*u],y=o.y/my;uMin=Math.min(uMin,u);uMax=Math.max(uMax,u);
+    for(let i=0;i<3;i++){T[i]+=v[i]*y;for(let j=0;j<3;j++)S[i][j]+=v[i]*v[j];}});
+  const inv=_inv3(S);if(!inv)return null;
+  const B=inv.map(r=>r[0]*T[0]+r[1]*T[1]+r[2]*T[2]);
+  let rss=0;obs.forEach(o=>{const u=o.x-mx,e=o.y/my-(B[0]+B[1]*u+B[2]*u*u);rss+=e*e;});
+  const s2=(rss+FIT_NU0*FIT_SIG0*FIT_SIG0)/(Math.max(0,n-3)+FIT_NU0);
+  const b=B[1],c=B[2];
+  if(!(c<0))return {peak:null,se:Infinity};
+  const u0=-b/(2*c),g=[0,-1/(2*c),b/(2*c*c)];
+  let v=0;for(let i=0;i<3;i++)for(let j=0;j<3;j++)v+=g[i]*inv[i][j]*g[j];
+  let se=Math.sqrt(Math.max(0,v*s2));
+  const out=u0<uMin?uMin-u0:u0>uMax?u0-uMax:0; // ölçülen bölgenin dışına taşan tepe: dışarı uzaklığı kadar belirsiz
+  se=Math.max(se,out);
+  return {peak:Math.exp(mx+u0),se};
+}
+function modeConf(m){
+  const f=_fitPeak(modObs[m]);
+  if(!f||!f.peak||!isFinite(f.se))return 0;
+  return Math.max(0,Math.min(100,100/(1+Math.pow(f.se/FIT_SE_HALF,2))));
 }
 function currentAnalysis(finalS){
   const mids={};const confs={};
-  MODES.forEach(m=>{mids[m]=modeMid(m);confs[m]=modeRangeConf(m);});
-  const rangeConf=MODES.reduce((s,m)=>s+confs[m]*(MODE_W[m]||1/3),0);
+  MODES.forEach(m=>{mids[m]=modeMid(m);confs[m]=modeConf(m);});
+  const fitConf=MODES.reduce((s,m)=>s+confs[m]*(MODE_W[m]||1/3),0);
   const mean=MODES.reduce((s,m)=>s+mids[m]*(MODE_W[m]||1/3),0);
   const variance=MODES.reduce((s,m)=>s+Math.pow(mids[m]-mean,2)*(MODE_W[m]||1/3),0);
   const spreadPct=Math.sqrt(variance)/Math.max(mean,0.001);
@@ -3132,9 +3176,83 @@ function currentAnalysis(finalS){
     const avgDiff=diffs.reduce((a,b)=>a+b,0)/diffs.length;
     stability=Math.max(0,Math.min(100,100-avgDiff*700));
   }
-  const progressScale=Math.min(1,rangeConf/25);
-  const confidence=Math.round(rangeConf*.60+(stability*.25+agreement*.15)*progressScale);
-  return {mids,confs,rangeConf,stability,agreement,confidence};
+  // Stabilite gösterilir ama güvene katılmaz: aralıklar iç içe daraldığı için gürültüde de kendiliğinden yükselir
+  const confidence=Math.round(fitConf*(0.7+0.3*agreement/100));
+  return {mids,confs,rangeConf:fitConf,stability,agreement,confidence};
+}
+
+// ─── ARALIK ÇEKİRDEĞİ (test döngüsü bu fonksiyonları kullanır) ───
+const EDGE_EXPAND=0.8; // en iyi skor aralığın ucundaysa o yöne, mevcut genişliğin bu oranı kadar genişlet
+function _sensCaps(){const c=GC[game],d=gD();return [Math.max(c.sensMin,sensFromCm(100,d)),Math.min(c.sensMax,sensFromCm(8,d))];}
+function _fixSpan(mode){
+  const c=GC[game];
+  modLo[mode]=Math.max(modLo[mode],c.sensMin);
+  modHi[mode]=Math.min(modHi[mode],c.sensMax);
+  const minS=c.minSpan||0.02;
+  if(modHi[mode]-modLo[mode]<minS){
+    const mid=(modLo[mode]+modHi[mode])/2;
+    let l=mid-minS/2,h=mid+minS/2;
+    if(l<c.sensMin){l=c.sensMin;h=l+minS;}
+    else if(h>c.sensMax){h=c.sensMax;l=h-minS;}
+    modLo[mode]=l;modHi[mode]=h;
+  }
+}
+// LOW/HIGH skor karşılaştırması: fark NOISE_MARGIN altındaysa yön yok (0)
+function _scoreDir(rawLo,rawHi){
+  const total=rawLo+rawHi,hiRatio=total>0.001?rawHi/total:0.5,margin=Math.abs(hiRatio-0.5)*2;
+  return {total,margin,dir:(total>0.001&&margin>=NOISE_MARGIN)?(hiRatio>0.5?1:-1):0};
+}
+function _applyLoHi(mode,sd,aimDir){
+  const span=modHi[mode]-modLo[mode];
+  let dir=0,stepF=0;
+  if(sd.dir!==0){
+    dir=sd.dir;
+    stepF=Math.min(0.5,0.2+sd.margin*0.6);
+    if(aimDir!==0&&aimDir!==sd.dir)stepF*=0.5;          // sinyaller çelişiyor → temkinli adım
+    else if(aimDir===sd.dir)stepF=Math.min(0.55,stepF+0.08); // sinyaller uyumlu → biraz daha cesur
+  } else if(aimDir!==0){
+    dir=aimDir;stepF=0.18;
+  } else if(sd.total>0.001){
+    // İki sinyal de kararsız (tekrar ölçümden sonra bile): iki uçtan hafifçe daralt
+    modLo[mode]+=span*0.08;modHi[mode]-=span*0.08;
+  }
+  // total≈0: kullanıcı tıklamadı / hiç puan yapamadı → range bilgisizce değiştirme
+  if(dir>0)      modLo[mode]=Math.min(modLo[mode]+span*stepF,modHi[mode]-span*0.03);
+  else if(dir<0) modHi[mode]=Math.max(modHi[mode]-span*stepF,modLo[mode]+span*0.03);
+  _fixSpan(mode);
+}
+// Doğrulama (MID) sonrası daraltma + uç genişletme. Dönüş: genişletme yönü (+1/-1/0)
+function _applyMid(mode,rawLo,rawHi,rawMid,midDir,scoreDir){
+  const best=Math.max(rawLo,rawHi,rawMid);
+  const tol=best*0.06;
+  const span2=modHi[mode]-modLo[mode];
+  if(best<=0.001){
+    // Hiç puan yok → aralığa dokunma
+  } else if(best-rawMid<=tol){
+    // Mid en iyi (veya en iyiyle eşit) → aralığı mid etrafında daralt; hamle analizi net sapma gösteriyorsa o yöne kaydır
+    const loCut=span2*(midDir>0?0.28:midDir<0?0.12:0.2);
+    const hiCut=span2*(midDir<0?0.28:midDir>0?0.12:0.2);
+    modLo[mode]+=loCut;modHi[mode]-=hiCut;
+  } else if(rawLo>=rawHi&&rawLo-rawHi>tol){
+    modHi[mode]=Math.max(modHi[mode]-span2*0.15,modLo[mode]+span2*0.03);
+  } else if(rawHi>rawLo&&rawHi-rawLo>tol){
+    modLo[mode]=Math.min(modLo[mode]+span2*0.15,modHi[mode]-span2*0.03);
+  }
+  _fixSpan(mode);
+  // Uç genişletme: en iyi skor açıkça aralığın bir ucundaki testteyse optimum aralığın dışında olabilir.
+  // Aralık o yöne genişletilir (aksi hâlde başlangıç sensinden uzak bir optimuma hiç ulaşılamaz).
+  let exp=0;
+  // Ölçüm eğrisi aralığın içinde güvenilir bir tepe gösteriyorsa (yakınsamış) uçtaki gürültüye göre genişletme
+  const pk=_fitPeak(modObs[mode]);
+  const settled=!!(pk&&pk.peak&&pk.peak>=modLo[mode]&&pk.peak<=modHi[mode]&&modeConf(mode)>=50);
+  if(best>0.001&&!settled){
+    const [capLo,capHi]=_sensCaps();
+    const w=Math.max(modHi[mode]-modLo[mode],(modHi[mode]+modLo[mode])/2*0.2)*EDGE_EXPAND;
+    if(scoreDir>0&&rawHi>Math.max(rawLo,rawMid)&&modHi[mode]<capHi){modHi[mode]=Math.min(capHi,modHi[mode]+w);exp=1;}
+    else if(scoreDir<0&&rawLo>Math.max(rawHi,rawMid)&&modLo[mode]>capLo){modLo[mode]=Math.max(capLo,modLo[mode]-w);exp=-1;}
+    if(exp)_fixSpan(mode);
+  }
+  return exp;
 }
 
 function _initModRanges(centerSens){
@@ -3168,7 +3286,7 @@ function startFresh(){
   if(_roundRunning)return;
   const ac=_getAC();if(ac&&ac.state==='suspended')ac.resume();
   if(!renderer&&!initThree())return;
-  LS.del(SK);$('sb').style.display='none';hist=[];curRound=1;modLo={};modHi={};modInitRange={};lastAnalysis=null;phaseScoreActive=false;forceQuickRound=false;
+  LS.del(SK);$('sb').style.display='none';hist=[];curRound=1;modLo={};modHi={};modInitRange={};modObs={flick:[],grid:[],track:[]};lastAnalysis=null;phaseScoreActive=false;forceQuickRound=false;
   _hitTimes=[];_streak=0;
   _initModRanges(gS());
   _sessionTarget=SESSION_ROUNDS;
@@ -3194,6 +3312,7 @@ function startRound(){
   const cfg=roundConfig();
   forceQuickRound=false;
   const totalPhases=phaseTotal(cfg);
+  _phasePlan=[];for(let r=0;r<cfg.repeats;r++)MODES.forEach(m=>_phasePlan.push(m,m,m));
   currentPhaseTotal=totalPhases;
   window._sessionRoundsTotal=cfg.repeats;
   buildDots(totalPhases);
@@ -3214,6 +3333,16 @@ function startRound(){
     // LOW/HIGH sırası her modda değişir, başlangıcı rastgeledir: ikinci testteki ısınma/öğrenme
     // avantajı sistematik olarak hep aynı tarafa (eskiden HIGH) yazılmaz
     let _ordCtr=Math.random()<0.5?0:1;
+    _roundExp=0;
+
+    // Faz sonucunu güven hesabı için kaydet (yarıda kesilen faz ölçüm sayılmaz)
+    const _addObs=(mode,sens,raw)=>{
+      if(_endEarly||_quitEarly||!(sens>0))return;
+      const arr=modObs[mode]||(modObs[mode]=[]);
+      arr.push({x:Math.log(sens),y:Math.max(0,raw)/Math.max(1,cfg.activeDur)});
+      if(arr.length>40)arr.splice(0,arr.length-40);
+    };
+    const _sumAim=(a,b)=>({over:(a?a.over:0)+b.over,under:(a?a.under:0)+b.under,clean:(a?a.clean:0)+b.clean,n:(a?a.n:0)+b.n});
 
     for(let rep=0;rep<cfg.repeats;rep++){
     for(const mode of MODES){
@@ -3225,95 +3354,53 @@ function startRound(){
       const mid1=(mlo1+mhi1)/2;
       const sLo=(mlo1+mid1)/2,sHi=(mid1+mhi1)/2;
       const order=(_ordCtr++%2)===1?['HIGH','LOW']:['LOW','HIGH'];
-      let rawLo=0,rawHi=0,aimLo=null,aimHi=null;
-      for(const which of order){
-        phIdx++;updDots(phIdx);
-        const raw=await runH(which==='LOW'?sLo:sHi,which,mode,phIdx,totalPhases,cfg);
-        if(!(_endEarly||_quitEarly))_phasesDone++;
-        totalSc+=raw;
-        if(mode!=='track'){totalH+=hits;totalM+=miss;}
-        if(which==='LOW'){rawLo=raw;aimLo={..._aimStats};}else{rawHi=raw;aimHi={..._aimStats};}
-        if(_endEarly||_quitEarly)break;
-      }
-      if(_endEarly||_quitEarly)break;
+      let sumLo=0,sumHi=0,nLo=0,nHi=0,aimLo=null,aimHi=null;
+      const _runPair=async(ord)=>{
+        for(const which of ord){
+          phIdx++;updDots(phIdx);
+          const sv=which==='LOW'?sLo:sHi;
+          const raw=await runH(sv,which,mode,phIdx,currentPhaseTotal,cfg);
+          if(!(_endEarly||_quitEarly))_phasesDone++;
+          _addObs(mode,sv,raw);
+          totalSc+=raw;
+          if(mode!=='track'){totalH+=hits;totalM+=miss;}
+          if(which==='LOW'){sumLo+=raw;nLo++;aimLo=_sumAim(aimLo,_aimStats);}else{sumHi+=raw;nHi++;aimHi=_sumAim(aimHi,_aimStats);}
+          if(_endEarly||_quitEarly)return false;
+        }
+        return true;
+      };
+      if(!await _runPair(order))break;
 
       // LOW/HIGH karşılaştır → aralık güncelle
       // Tavansız ham skor kullanılır (iki test de tavana vurursa bilgi kaybolmasın).
       // Fark NOISE_MARGIN altındaysa skor "kararsız" sayılır; yön hamle analizinden gelir.
-      const span=modHi[mode]-modLo[mode];
-      const total=rawLo+rawHi;
-      const hiRatio=total>0.001?rawHi/total:0.5;
-      const margin=Math.abs(hiRatio-0.5)*2;
-      const scoreDir=(total>0.001&&margin>=NOISE_MARGIN)?(hiRatio>0.5?1:-1):0;
-      const aimDir=aimBiasDir(aimLo,aimHi); // overshoot ağırlıklı → -1, undershoot ağırlıklı → +1
-      let dir=0,stepF=0;
-      if(scoreDir!==0){
-        dir=scoreDir;
-        stepF=Math.min(0.5,0.2+margin*0.6);
-        if(aimDir!==0&&aimDir!==scoreDir)stepF*=0.5;          // sinyaller çelişiyor → temkinli adım
-        else if(aimDir===scoreDir)stepF=Math.min(0.55,stepF+0.08); // sinyaller uyumlu → biraz daha cesur
-      } else if(aimDir!==0){
-        dir=aimDir;stepF=0.18;
-      } else if(total>0.001){
-        // İki sinyal de kararsız: optimum bu bölgede ama yön belirsiz → iki uçtan hafifçe daralt
-        modLo[mode]+=span*0.08;modHi[mode]-=span*0.08;
+      let sd=_scoreDir(sumLo/nLo,sumHi/nHi);
+      let aimDir=aimBiasDir(aimLo,aimHi); // overshoot ağırlıklı → -1, undershoot ağırlıklı → +1
+      if(sd.dir===0&&aimDir===0&&sd.total>0.001){
+        // Skor ve hamle sinyali kararsız → aynı iki noktayı ters sırayla bir kez daha ölç, ortalamayı kullan
+        _phasePlan.splice(phIdx,0,mode,mode);
+        currentPhaseTotal=_phasePlan.length;
+        buildDots(currentPhaseTotal);updDots(phIdx);
+        if(!await _runPair([...order].reverse()))break;
+        sd=_scoreDir(sumLo/nLo,sumHi/nHi);
+        aimDir=aimBiasDir(aimLo,aimHi);
       }
-      // total≈0: kullanıcı tıklamadı / hiç puan yapamadı → range bilgisizce değiştirme
-      if(dir>0)      modLo[mode]=Math.min(modLo[mode]+span*stepF,modHi[mode]-span*0.03);
-      else if(dir<0) modHi[mode]=Math.max(modHi[mode]-span*stepF,modLo[mode]+span*0.03);
-      modLo[mode]=Math.max(modLo[mode],GC[game].sensMin);
-      modHi[mode]=Math.min(modHi[mode],GC[game].sensMax);
-      const minS=GC[game].minSpan||0.02;
-      if(modHi[mode]-modLo[mode]<minS){
-        const _spMid=(modLo[mode]+modHi[mode])/2;
-        let _spLo=_spMid-minS/2,_spHi=_spMid+minS/2;
-        if(_spLo<GC[game].sensMin){_spLo=GC[game].sensMin;_spHi=_spLo+minS;}
-        else if(_spHi>GC[game].sensMax){_spHi=GC[game].sensMax;_spLo=_spHi-minS;}
-        modLo[mode]=_spLo;modHi[mode]=_spHi;
-      }
+      const rawLo=sumLo/nLo,rawHi=sumHi/nHi;
+      _applyLoHi(mode,sd,aimDir);
 
       // ── Test 3: Doğrulama (daraltılmış aralığın mid'i) ──────────
       const sMid=(modLo[mode]+modHi[mode])/2;
       phIdx++;updDots(phIdx);
-      const rawMid=await runH(sMid,'MID',mode,phIdx,totalPhases,cfg);
+      const rawMid=await runH(sMid,'MID',mode,phIdx,currentPhaseTotal,cfg);
       if(!(_endEarly||_quitEarly))_phasesDone++;
+      _addObs(mode,sMid,rawMid);
       totalSc+=rawMid;
       if(mode!=='track'){totalH+=hits;totalM+=miss;}
       const aimMid={..._aimStats};
       if(_endEarly||_quitEarly)break;
 
-      // Test3: ham skorlar %6 tolerans ile karşılaştırılır (küçük farklar gürültü sayılır)
-      const best=Math.max(rawLo,rawHi,rawMid);
-      const tol=best*0.06;
-      const span2=modHi[mode]-modLo[mode];
-      const midDir=aimBiasDir(aimMid);
-      if(best<=0.001){
-        // Hiç puan yok → aralığa dokunma
-      } else if(best-rawMid<=tol){
-        // Mid en iyi (veya en iyiyle eşit) → aralığı mid etrafında daralt;
-        // hamle analizi net bir sapma gösteriyorsa daraltmayı o yöne kaydır
-        const loCut=span2*(midDir>0?0.28:midDir<0?0.12:0.2);
-        const hiCut=span2*(midDir<0?0.28:midDir>0?0.12:0.2);
-        modLo[mode]=Math.max(modLo[mode]+loCut,GC[game].sensMin);
-        modHi[mode]=Math.min(modHi[mode]-hiCut,GC[game].sensMax);
-      } else if(rawLo>=rawHi&&rawLo-rawHi>tol){
-        // Low bölgesi açıkça daha iyi — hi'yi biraz daha aşağı çek
-        modHi[mode]=Math.max(modHi[mode]-span2*0.15,modLo[mode]+span2*0.03);
-      } else if(rawHi>rawLo&&rawHi-rawLo>tol){
-        // High bölgesi açıkça daha iyi — lo'yu biraz daha yukarı çek
-        modLo[mode]=Math.min(modLo[mode]+span2*0.15,modHi[mode]-span2*0.03);
-      }
-      // Low ve High eşit, Mid ikisinden de kötü → tek ölçümle yön çıkarılamaz, aralık korunur
-      modLo[mode]=Math.max(modLo[mode],GC[game].sensMin);
-      modHi[mode]=Math.min(modHi[mode],GC[game].sensMax);
-      const minS2=GC[game].minSpan||0.02;
-      if(modHi[mode]-modLo[mode]<minS2){
-        const _sp2Mid=(modLo[mode]+modHi[mode])/2;
-        let _sp2Lo=_sp2Mid-minS2/2,_sp2Hi=_sp2Mid+minS2/2;
-        if(_sp2Lo<GC[game].sensMin){_sp2Lo=GC[game].sensMin;_sp2Hi=_sp2Lo+minS2;}
-        else if(_sp2Hi>GC[game].sensMax){_sp2Hi=GC[game].sensMax;_sp2Lo=_sp2Hi-minS2;}
-        modLo[mode]=_sp2Lo;modHi[mode]=_sp2Hi;
-      }
+      // Test3: ham skorlar %6 tolerans ile karşılaştırılır; en iyi skor bir uçtaysa aralık o yöne genişler
+      _roundExp+=_applyMid(mode,rawLo,rawHi,rawMid,aimBiasDir(aimMid),sd.dir);
     }
     if(_endEarly||_quitEarly)break;
     }
@@ -3322,6 +3409,18 @@ function startRound(){
       active=false;clearTimeout(_jt);
       if(document.pointerLockElement)document.exitPointerLock();
       $('hud').style.display='none';$('pi').style.display='none';$('bbar').style.display='none';
+      return;
+    }
+
+    // Hiçbir faz tamamlanmadan bitirildiyse ölçüm yok: oturumu/geçmişi kaydetme, sahte sonuç gösterme.
+    // Önceki kayıtlı oturum (varsa) olduğu gibi korunur, ana menüden devam edilebilir.
+    if(_phasesDone===0){
+      active=false;clearTimeout(_jt);
+      if(document.pointerLockElement&&document.exitPointerLock){try{document.exitPointerLock();}catch(e){}}
+      $('hud').style.display='none';$('pi').style.display='none';$('bbar').style.display='none';
+      _roundRunning=false;
+      showMenu('mm');checkSaved();applyI18n();renderHistLog();
+      showFB(T('noMeasure'),false,3200);
       return;
     }
 
@@ -3351,7 +3450,7 @@ function startRound(){
     hi=MODES.reduce((s,m)=>s+modHi[m]*(MODE_W[m]||1/3),0);
     hist.push({round:curRound,sens:finalS,totalSc,lo,hi,conf,modeMids:lastAnalysis.mids,agreement:lastAnalysis.agreement,stability:lastAnalysis.stability});
     if(hist.length>12)hist=hist.slice(-12);
-    save({game,dpi:gD(),sens:finalS,round:_endEarly?curRound:curRound+1,lo,hi,hist,modLo,modHi,modInitRange,grip:gripStyle});
+    save({game,dpi:gD(),sens:finalS,round:_endEarly?curRound:curRound+1,lo,hi,hist,modLo,modHi,modInitRange,modObs,grip:gripStyle});
     if(_phasesDone>0)pushHistLog({date:Date.now(),game,sens:finalS,conf,round:curRound}); // hiç faz bitmediyse ölçüm yok → kalıcı geçmişe yazma
 
     active=false;clearTimeout(_jt);
@@ -3419,7 +3518,7 @@ function copyMainSens(){
       setTimeout(()=>{hint.textContent=T('cpHint');hint.style.color='';},1000);
     }
     setTimeout(()=>{el.style.color=orig;el.style.textShadow='';},500);
-  }).catch(()=>{});
+  }).catch(()=>showFB(T('copyFail'),false,2600));
 }
 
 function shareResult(){
@@ -3429,7 +3528,7 @@ function shareResult(){
     const el=$('lsh');if(!el)return;
     el.textContent=T('shared');
     setTimeout(()=>{el.textContent=T('shareBtn');},1500);
-  }).catch(()=>{});
+  }).catch(()=>showFB(T('copyFail'),false,2600));
 }
 
 function downloadResultCard(){
@@ -3481,7 +3580,7 @@ function downloadResultCard(){
 
     // Sağ üst güven rozeti
     const confVal=Math.round(_lastResult.conf||0);
-    const badgeTxt=`${lang==='tr'?'TUR':'ROUND'} ${curRound}  ·  ${lang==='tr'?'GÜVEN':'CONFIDENCE'} %${confVal}`;
+    const badgeTxt=`${lang==='tr'?'TUR':'ROUND'} ${curRound}  ·  ${lang==='tr'?`GÜVEN %${confVal}`:`CONFIDENCE ${confVal}%`}`;
     ctx.font='500 15px "DM Mono", monospace';
     const bw=ctx.measureText(badgeTxt).width+36;
     ctx.fillStyle=accGlow;
@@ -3566,7 +3665,7 @@ function downloadResultCard(){
     MODES.forEach((m,idx)=>{
       const my=ry+66+idx*60;
       const mVal=(analysis.mids?.[m]??modeMid(m)).toFixed(3);
-      const mConf=Math.round(analysis.confs?.[m]??modeRangeConf(m));
+      const mConf=Math.round(analysis.confs?.[m]??modeConf(m));
       ctx.font='500 14px "DM Mono", monospace';
       ctx.fillStyle='rgba(255,255,255,0.7)';
       ctx.fillText(modeLabels[m],rx+24,my);
@@ -3599,7 +3698,7 @@ function downloadResultCard(){
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      setTimeout(()=>URL.revokeObjectURL(url),1500);
       const el=$('limg');
       if(el){
         el.textContent=T('imgSaved');
@@ -3616,7 +3715,7 @@ function copyConsoleCmd(){
     const el=$('lcmd');if(!el)return;
     el.textContent=`✓ ${cmd}`;
     setTimeout(()=>{el.textContent=game==='cs2'?T('cmdBtn'):`📋 ${T('copyVal')}`;},1500);
-  }).catch(()=>{});
+  }).catch(()=>showFB(T('copyFail'),false,2600));
 }
 
 function copyEquivalent(){
@@ -3626,7 +3725,7 @@ function copyEquivalent(){
     const orig=el.textContent;el.textContent=T('shared');
     el.style.color='var(--a2)';
     setTimeout(()=>{el.textContent=_lastResult.oppSens;el.style.color='';},800);
-  }).catch(()=>{});
+  }).catch(()=>showFB(T('copyFail'),false,2600));
 }
 function runH(sens,label,mode,phIdx,totalPhases,cfg){
   curLabel=label;
@@ -3728,7 +3827,8 @@ function showSOv(sens,label,mode,phIdx,totalPhases,cfg,cb){
   if(isAB){
     dots.push('grid','grid');
   } else {
-    for(let r=0;r<cfg.repeats;r++)MODES.forEach(m=>{dots.push(m,m,m);});
+    if(_phasePlan.length)dots.push(..._phasePlan);
+    else for(let r=0;r<cfg.repeats;r++)MODES.forEach(m=>{dots.push(m,m,m);});
   }
   const dotHtml=dots.map((m,i)=>{
     const done=i<phIdx-1,isAct=i===phIdx-1;
@@ -3836,13 +3936,12 @@ function showRR(sens,h,miss_,conf,trkOn=0,trkTot=0){
     _msEl.style.cssText='font-family:var(--mono);font-size:10px;color:rgba(255,255,255,.62);margin-top:6px;line-height:1.6;';
     $('conf-f').closest('.confrow').appendChild(_msEl);
   }
-  // Aralık daralmıyor mu kontrolü: tüm modlarda span/initSpan > 0.85 ise "fark etmiyor" mesajı
-  const _stuck=MODES.every(m=>{
-    const span=Math.max(0,(modHi[m]||0)-(modLo[m]||0));
-    const init=modInitRange[m]||0.001;
-    return span/init>0.85;
-  });
-  if(curRound>=2&&_stuck){
+  // Belirgin tepe yok mu kontrolü: hiçbir modda skor sense anlamlı tepki vermiyorsa "fark etmiyor" mesajı
+  const _stuck=MODES.every(m=>(analysis.confs?.[m]??modeConf(m))<15);
+  if(Math.abs(_roundExp)>=2){
+    // Birden fazla modda en iyi skor aralığın aynı ucundaydı: optimum test edilen bölgenin dışında olabilir
+    _msEl.textContent=T(_roundExp>0?'msDriftUp':'msDriftDown');
+  } else if(curRound>=2&&_stuck){
     _msEl.textContent=T('msEq');
   } else if(analysis.agreement<55){
     _msEl.textContent=lang==='tr'
@@ -3865,7 +3964,7 @@ function showRR(sens,h,miss_,conf,trkOn=0,trkTot=0){
   let mbHtml='';
   MODES.forEach(m=>{
     const mid=analysis.mids?.[m]??modeMid(m);
-    const mConf=Math.round(analysis.confs?.[m]??modeRangeConf(m));
+    const mConf=Math.round(analysis.confs?.[m]??modeConf(m));
     const barW=mConf;
     const mName=modeNames[m]?.[lang]||m;
     mbHtml+=`<div class="mb-row"><span class="mb-tag">${mName}</span><div class="mb-bar"><div class="mb-fill" style="width:${barW}%"></div></div><span class="mb-val">${mid.toFixed(3)}</span><span class="mb-conf">${mConf}%</span></div>`;
@@ -4039,6 +4138,8 @@ try{
 updPv();checkSaved();renderHistLog();
 ['is','id'].forEach(id=>{
   $(id).addEventListener('wheel',e=>{
+    // Yalnızca odaktaki alanı değiştir: sayfayı kaydırırken imleç alanın üstünden geçince değer bozulmasın
+    if(document.activeElement!==$(id))return;
     e.preventDefault();
     const fine=e.shiftKey;
     const baseStep=id==='is'?(fine?(game==='val'?.005:.01):(game==='val'?.05:.1)):(fine?10:50);

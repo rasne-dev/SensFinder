@@ -5,7 +5,7 @@
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Visit%20Site-e8ff47?style=for-the-badge&labelColor=070708&color=e8ff47&logoColor=black)](https://rasne-dev.github.io/SensFinder)
 [![License: MIT](https://img.shields.io/badge/License-MIT-555?style=for-the-badge&labelColor=070708)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.3.1-e8ff47?style=for-the-badge&labelColor=070708)](https://github.com/rasne-dev/SensFinder/releases)
+[![Version](https://img.shields.io/badge/version-1.3.2-e8ff47?style=for-the-badge&labelColor=070708)](https://github.com/rasne-dev/SensFinder/releases)
 [![No Dependencies](https://img.shields.io/badge/Zero%20Dependencies-Single%20File-555?style=for-the-badge&labelColor=070708)]()
 
 ---
@@ -35,6 +35,9 @@ Each mode tests three phases: **LOW**, **HIGH**, and a **MID (verification)** se
 - **Balanced test order:** LOW/HIGH order alternates per mode with a random start, so warm-up advantage never favors one side.
 - **Noise-aware decisions:** Score differences below ~8% are treated as noise instead of forcing the range in a random direction.
 - **Overshoot / undershoot analysis:** Every Flick and Gridshot hit is checked: did your first movement fly past the target or stop short? This acts as a second signal next to the score and is shown on the result screen.
+- **Re-test when unclear:** If neither the score nor the movement analysis gives a clear direction, the same LOW/HIGH pair is measured once more and averaged (adds ~20–25 s to that mode).
+- **Range expansion:** If your best score keeps landing at the edge of the tested range, the range is widened in that direction — so a starting sens far from your ideal no longer caps the result.
+- **Data-based confidence:** Confidence comes from a curve fitted to all your measured scores: it is high only when your performance clearly peaks around the result. If your scores don't depend on sens (just noise), confidence stays low instead of rising with every round.
 
 - **Round 1 (Initial Setup):** 9 phases (3 modes × 3 tests, ~2.3 min) establishing an accurate initial baseline.
 - **Round 2+ (Quick Refinement):** 9 phases (3 modes × 3 tests, ~2 min) narrowing down the exact sweet spot.
@@ -42,10 +45,12 @@ Each mode tests three phases: **LOW**, **HIGH**, and a **MID (verification)** se
 ### Progressive Refinement
 
 ```
-Round 1  →  Baseline result, ~60–75% confidence  (~2.3 min)
-Round 2  →  Narrowed range,  ~80–88% confidence  (~2 min)
-Round 3+ →  Precise result,  ~90%+ confidence    (~2 min)
+Round 1  →  Baseline result  (~2.3 min)
+Round 2  →  Narrowed range   (~2 min)
+Round 3+ →  Refined result   (~2 min)
 ```
+
+Confidence depends on how clearly your scores respond to sens, not on the round count. A low value after several rounds means the values around your result feel about equally good to you — or, if the result screen says so, that your ideal sens is beyond the tested range and a few more rounds are needed.
 
 Run as many rounds as you want. Each one narrows the range further. Your progress is **saved automatically** — close the tab and resume later.
 
@@ -216,16 +221,22 @@ Her tur, üç temel nişan disiplinini arka arkaya test eder:
 
 Her mod için **DÜŞÜK**, **YÜKSEK** ve **ORTA (doğrulama)** olmak üzere 3 test aşaması uygulanır. Skorlar modun teorik tavanına göre normalize edilir ve ağırlıklandırılır (Flick %35, Gridshot %35, Tracking %30).
 
+- **Kararsızsa tekrar ölçüm:** Ne skor ne de hamle analizi net bir yön vermezse aynı DÜŞÜK/YÜKSEK çifti bir kez daha ölçülür ve ortalaması alınır (o moda ~20–25 sn ekler).
+- **Aralık genişletme:** En iyi skorun test edilen aralığın ucunda kalırsa aralık o yöne genişletilir; ideal sensinden uzak bir başlangıç değeri sonucu artık sınırlamaz.
+- **Veriye dayalı güven:** Güven, tüm ölçülen skorlarına oturtulan eğriden hesaplanır: yalnızca performansın sonucun çevresinde belirgin bir tepe yapıyorsa yüksek çıkar. Skorların sense bağlı değilse (yalnızca gürültü) güven her turda kendiliğinden artmaz, düşük kalır.
+
 - **1. Tur (İlk Kurulum):** 9 aşama (3 mod × 3 test, ~2.3 dk) ile hızlı ve doğru bir temel aralık oluşturur.
 - **2+ Tur (Hızlı İnce Ayar):** 9 aşama (3 mod × 3 test, ~2 dk) ile hassasiyeti tam noktasına oturtur.
 
 ### Aşamalı İyileştirme
 
 ```
-Tur 1   →  Temel sonuç,   ~%60–75 güven  (~2.3 dk)
-Tur 2   →  Daraltılmış,   ~%80–88 güven  (~2 dk)
-Tur 3+  →  Kusursuz ayar, ~%90+ güven    (~2 dk)
+Tur 1   →  Temel sonuç     (~2.3 dk)
+Tur 2   →  Daraltılmış     (~2 dk)
+Tur 3+  →  İnce ayarlı     (~2 dk)
 ```
+
+Güven tur sayısına değil, skorlarının sense ne kadar net tepki verdiğine bağlıdır. Birkaç turdan sonra düşük kalıyorsa sonucun çevresindeki değerler senin için yaklaşık aynıdır — ya da sonuç ekranı belirtiyorsa ideal sensin test edilen aralığın dışındadır ve birkaç tur daha gerekir.
 
 Her tur aralığı daha da daraltır. İlerlemeniz **otomatik olarak kaydedilir** — sekmeyi kapatıp dilediğinizde devam edebilirsiniz.
 
