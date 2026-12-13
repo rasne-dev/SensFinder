@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="version" content="1.3.4">
+<meta name="version" content="1.3.5">
 <title>SensFinder — CS2 & Valorant</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1587,7 +1587,7 @@ function renderHistLog(){
 function exportDataJSON(){
   try{
     const data={
-      version:document.querySelector('meta[name="version"]')?.content||'1.3.4',
+      version:document.querySelector('meta[name="version"]')?.content||'1.3.5',
       exportedAt:new Date().toISOString(),
       history:loadHistLog(),
       ui:_readUI(),
@@ -2419,10 +2419,10 @@ document.addEventListener('pointerlockchange',()=>{
   if(isCalib){finCalib(_calibCancelled);_calibCancelled=false;return;}
   if(isPractice){quitToMenu();return;}
   if(_isABTest){cancelABTest();return;}
-  if(!isCalib&&active&&!isPaused){
+  if(!isCalib&&(active||_sovRunning)&&!isPaused){
     setTimeout(()=>{
-      if(!active||isPaused||!renderer||document.pointerLockElement===renderer.domElement)return;
-      if(!renderer||$('sov').classList.contains('on')||$('cov').classList.contains('on'))return;
+      if(!(active||_sovRunning)||isPaused||_quitEarly||_endEarly||!renderer||document.pointerLockElement===renderer.domElement)return;
+      if($('cov').classList.contains('on'))return;
       pauseG();
     },80);
   }
@@ -2646,7 +2646,7 @@ window.addEventListener('keydown',e=>{
     if($('warmup-modal')?.style.display==='flex'){closeWarmupModal();return;}
     if($('wsummary-modal')?.style.display==='flex'){closeWarmupSummary();return;}
     if($('ab-modal')?.style.display==='flex'){closeABModal();return;}
-    if($('sov')?.classList.contains('on')){quitToMenu();return;}
+    if(_sovRunning&&!isPaused){pauseG();return;} // geri sayımda ESC testi iptal etmez, duraklatır
     if($('lock-ov')?.classList.contains('on')){pauseG();return;}
     if(isPaused){resumeGame();return;}
     if(active&&!isPaused){pauseG();return;}
@@ -2683,6 +2683,7 @@ function showFB(t,g,dur=280){
 
 // ─── PAUSE & LOCK CLEANUP ───
 let _pauseRes=null,_endEarly=false,_quitEarly=false,_pendingLockFn=null,_roundRunning=false;
+let _sovRunning=false; // faz geçiş geri sayımı sürüyor (duraklatılabilir)
 function _clearPendingLock(){
   if(_pendingLockFn){
     document.removeEventListener('pointerlockchange',_pendingLockFn);
@@ -2694,6 +2695,7 @@ function pauseG(){
   _clearPendingLock();
   const lkOv=$('lock-ov');if(lkOv)lkOv.classList.remove('on');
   isPaused=true;active=false;clearTimeout(_jt);
+  if(_sovRunning){const sv=$('sov');if(sv)sv.classList.remove('on');}
   let wSum=0,best=0;
   MODES.forEach(m=>{
     if(!modLo[m]||!modHi[m])return;
@@ -2711,6 +2713,13 @@ function pauseG(){
 function resumeGame(){
   if(!isPaused)return;isPaused=false;hideAll();
   _clearPendingLock();
+  if(_sovRunning){
+    // Faz geçiş geri sayımında duraklatılmıştı: geri sayıma kaldığı yerden devam et.
+    // Faz, geri sayım bitince başlar; kilit yoksa şimdi istenir (yoksa geri sayım sonunda istenir).
+    $('sov').classList.add('on');
+    if(renderer&&document.pointerLockElement!==renderer.domElement)safeRequestPointerLock(renderer.domElement);
+    return;
+  }
   gridLastHitTime=Date.now();_flickSpawnTime=performance.now();
   if(cMode==='track'&&tM){const sp=Math.hypot(tVX,tVY);if(sp<0.01){const ang=Math.random()*Math.PI*2;tVX=Math.cos(ang)*.032;tVY=Math.sin(ang)*.022;}}
   if(renderer&&document.pointerLockElement===renderer.domElement){
@@ -2748,6 +2757,7 @@ function resumeGame(){
 function endEarly(){
   _clearPendingLock();
   isPaused=false;_endEarly=true;active=false;phaseScoreActive=false;clearTimeout(_jt);
+  _sovRunning=false;
   if(window._sovCd){clearInterval(window._sovCd);window._sovCd=null;}
   const sovEl=$('sov');if(sovEl)sovEl.classList.remove('on');
   const lkOv=$('lock-ov');if(lkOv)lkOv.classList.remove('on');
@@ -2756,7 +2766,7 @@ function endEarly(){
 }
 function quitToMenu(targetMenu='mm'){
   _clearPendingLock();
-  _quitEarly=true;isPractice=false;_isABTest=false;_roundRunning=false;
+  _quitEarly=true;isPractice=false;_isABTest=false;_roundRunning=false;_sovRunning=false;
   isPaused=false;active=false;_endEarly=true;phaseScoreActive=false;
   clearTimeout(_jt);
   if(window._sovCd){clearInterval(window._sovCd);window._sovCd=null;}
@@ -2786,6 +2796,15 @@ function quitToMenu(targetMenu='mm'){
   }
 }
 function waitResume(){return new Promise(r=>{_pauseRes=r;});}
+// Test sırasında sekme değişir ya da pencere alta alınırsa otomatik duraklat
+// (faz, faz geçiş geri sayımı veya "tıkla ve oyna" bekleme ekranı dahil; ısınma/A-B kendi kilit kaybı mantığını kullanır)
+function _autoPause(){
+  if(!_roundRunning||isPaused||isCalib||isPractice||_isABTest||_quitEarly||_endEarly)return;
+  if(!(active||_sovRunning||$('lock-ov')?.classList.contains('on')))return;
+  pauseG();
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)_autoPause();});
+window.addEventListener('blur',_autoPause);
 
 let _warmupInterval=null;
 function startPractice(mode){
@@ -3874,7 +3893,7 @@ function showSOv(sens,label,mode,phIdx,totalPhases,cfg,cb){
   let _pdEl=$('sw-pd');
   if(!_pdEl){_pdEl=document.createElement('div');_pdEl.id='sw-pd';_pdEl.style.cssText='margin-top:14px;letter-spacing:4px;';$('sw-cd').parentElement.insertBefore(_pdEl,$('sw-cd'));}
   _pdEl.innerHTML=dotHtml;
-  $('sov').classList.add('on');
+  $('sov').classList.add('on');_sovRunning=true;
   // Lock'u BIRAKMIYORUZ — exit+reacquire döngüsü drift'in asıl kaynağı.
   // active=false ile input handler'ı susturuyoruz, bu yeterli.
   active=false;clearTimeout(_jt);
@@ -3884,14 +3903,15 @@ function showSOv(sens,label,mode,phIdx,totalPhases,cfg,cb){
   if(window._sovCd){clearInterval(window._sovCd);window._sovCd=null;}
   window._sovCd=setInterval(()=>{
     if(_endEarly||_quitEarly){
-      clearInterval(window._sovCd);window._sovCd=null;
+      clearInterval(window._sovCd);window._sovCd=null;_sovRunning=false;
       $('sov').classList.remove('on');
       return;
     }
+    if(isPaused)return; // duraklatıldı: geri sayım bekler
     n--;
     if(n>0){$('sw-cd').textContent=n;_flashCd();playCountdown(n);}
     else{
-      clearInterval(window._sovCd);window._sovCd=null;
+      clearInterval(window._sovCd);window._sovCd=null;_sovRunning=false;
       $('sov').classList.remove('on');
       if(_quitEarly)return;
       playCountdown(0);
