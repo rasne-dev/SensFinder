@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="version" content="1.3.5">
+<meta name="version" content="1.3.6">
 <title>SensFinder — CS2 & Valorant</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -692,6 +692,8 @@ const L={
     rrAl:'İsabet',confL:'Güven',rhL:'Geçmiş',perMode:'Mod Bazlı',
     ftTi:'Oyun İçi İnce Ayar',ftOv:'Hedefi aşıyorsan — %5–10 azalt',ftUn:'Hedefe yetişemiyorsan — %5–10 artır',
     nextR:'▶ Sonraki Tur (Daha Hassas)',done:'✓ Tamamlandı',
+    nextRUnc:'▶ Sonraki Tur — Sonucu Netleştir',rrUnc:(g,m)=>`${g} · BELİRSİZ ARALIK · ORTA DEĞER ${m}`,
+    poolL:(n)=>`Tüm testlerin birleşimi (${n} test)`,poolConf:'güven',poolNext:'Sonraki test bu değerden başlar',
     pmTi:'Durakladı',pmSu:'Test askıya alındı',pmR:'Tur',pmB:'En iyi şu ana kadar',pmPh:'Aşama',
     resume:'▶ Devam Et',early:'✓ Bitir & Sonuçları Göster',quit:'✕ Çık',
     sbL:'Son Oturum',sbR:'Devam',sbC:'Sil',
@@ -851,6 +853,8 @@ const L={
     rrAl:'Accuracy',confL:'Confidence',rhL:'History',perMode:'Per Mode',
     ftTi:'In-Game Fine Tuning',ftOv:'Overshooting — lower by ~5-10%',ftUn:'Undershooting — raise by ~5-10%',
     nextR:'▶ Next Round (More Precise)',done:'✓ Done',
+    nextRUnc:'▶ Next Round — Narrow It Down',rrUnc:(g,m)=>`${g} · UNCERTAIN RANGE · MIDPOINT ${m}`,
+    poolL:(n)=>`All tests combined (${n} tests)`,poolConf:'confidence',poolNext:'Your next test starts from this value',
     pmTi:'Paused',pmSu:'Test suspended',pmR:'Round',pmB:'Best so far',pmPh:'Phase',
     resume:'▶ Resume',early:'✓ End & Show Results',quit:'✕ Quit',
     sbL:'Last Session',sbR:'Resume',sbC:'Clear',
@@ -1334,7 +1338,7 @@ function clearSession(){
 function loadHistLog(){try{const d=LS.get(HK);return d?JSON.parse(d):[];}catch(e){return [];}}
 function clearHistLog(){
   if(confirm(lang==='tr'?'Tüm geçmiş sonuç kayıtlarını silmek istediğinize emin misiniz?':'Are you sure you want to clear all result history?')){
-    LS.del(HK);
+    LS.del(HK);LS.del(PK); // birleşik ölçümler de sıfırlanır (ör. yeni fare)
     renderHistLog();
   }
 }
@@ -1587,9 +1591,10 @@ function renderHistLog(){
 function exportDataJSON(){
   try{
     const data={
-      version:document.querySelector('meta[name="version"]')?.content||'1.3.5',
+      version:document.querySelector('meta[name="version"]')?.content||'1.3.6',
       exportedAt:new Date().toISOString(),
       history:loadHistLog(),
+      pool:loadPool(),
       ui:_readUI(),
       grip:gripStyle,
       speed:_testSpeed,
@@ -1653,6 +1658,13 @@ function importDataJSON(e){
           })
           .slice(-50);
         LS.set(HK,JSON.stringify(validHistory));
+      }
+      if(Array.isArray(data.pool)){
+        const cleanPool=data.pool.filter(e=>e&&isFinite(e.id)&&isFinite(e.t)&&e.obs&&typeof e.obs==='object').slice(-POOL_MAX).map(e=>{
+          const obs={};MODES.forEach(m=>{obs[m]=(Array.isArray(e.obs[m])?e.obs[m]:[]).filter(r=>Array.isArray(r)&&Number(r[0])>0&&Number(r[1])>=0).slice(-40).map(r=>[Number(r[0]),Number(r[1])]);});
+          return {id:Number(e.id),t:Number(e.t),obs};
+        });
+        savePool(cleanPool);
       }
       if(data.ui&&typeof data.ui==='object'&&!Array.isArray(data.ui)){
         const cleanUI={g:data.ui.g==='val'?'val':'cs2'};
@@ -1743,6 +1755,7 @@ function resumeSession(){
   hist=Array.isArray(s.hist)?s.hist.filter(r=>r&&Number(r.sens)>0):[];curRound=parseInt(s.round,10)||1;
   // Güven hesabının ölçüm noktaları (eski kayıtlarda yok → boş başlar)
   modObs={flick:[],grid:[],track:[]};
+  _sessId=Number(s.sid)>0?Number(s.sid):Date.now();
   // Puanlama sürümü farklı eski kayıtların ölçümleri yeni ölçekle karışmasın (aralıklar korunur)
   if(s.sv===SCORE_VER&&s.modObs&&typeof s.modObs==='object')MODES.forEach(m=>{
     if(Array.isArray(s.modObs[m]))modObs[m]=s.modObs[m].filter(o=>o&&isFinite(o.x)&&isFinite(o.y)&&o.y>=0).slice(-40).map(o=>({x:Number(o.x),y:Number(o.y)}));
@@ -2707,7 +2720,7 @@ function pauseG(){
   // Faz ilerlemesi
   const _phEl=$('pmv-ph');if(_phEl){const _phV=parseInt($('hv-ph')?.textContent)||0;_phEl.textContent=_phV?`${_phV}/${currentPhaseTotal}`:'-';}
   showMenu('pm');
-  save({game,dpi:gD(),sens:best,round:curRound,lo,hi,hist,modLo,modHi,modInitRange,modObs,sv:SCORE_VER,grip:gripStyle});
+  save({game,dpi:gD(),sens:best,round:curRound,lo,hi,hist,modLo,modHi,modInitRange,modObs,sv:SCORE_VER,sid:_sessId,grip:gripStyle});
   // Lock'u BIRAKMIYORUZ — resume'da drift olmaz
 }
 function resumeGame(){
@@ -3244,6 +3257,81 @@ function currentAnalysis(finalS){
   return {mids,confs,rangeConf:fitConf,stability,agreement,confidence};
 }
 
+// ─── TESTLER ARASI BİRLEŞTİRME ───
+// Her testin (oturumun) ham ölçümleri cm/360° cinsinden kalıcı saklanır; sonuç tüm testlere oturtulan
+// ortak eğriden bulunur. Her test kendi skor seviyesine normalize edilir (günlük form farkı tepeyi kaydırmaz),
+// tepe noktası ortaktır. Eski testlerin ağırlığı 30 günde yarıya iner; en fazla son POOL_MAX test tutulur.
+const PK='sf_pool',POOL_MAX=10,POOL_HALF_DAYS=30;
+let _sessId=0;
+function loadPool(){
+  try{
+    const p=JSON.parse(LS.get(PK)||'null');
+    if(!p||p.v!==SCORE_VER||!Array.isArray(p.s))return [];
+    return p.s.filter(e=>e&&isFinite(e.id)&&isFinite(e.t)&&e.obs&&typeof e.obs==='object').slice(-POOL_MAX);
+  }catch(e){return [];}
+}
+function savePool(arr){LS.set(PK,JSON.stringify({v:SCORE_VER,s:arr.slice(-POOL_MAX)}));}
+function _poolStore(){
+  if(!_sessId)return;
+  const d=gD(),obs={};let n=0;
+  MODES.forEach(m=>{obs[m]=(modObs[m]||[]).map(o=>[+cm360(Math.exp(o.x),d).toFixed(3),+o.y.toFixed(4)]).filter(a=>a[0]>0&&isFinite(a[1]));n+=obs[m].length;});
+  if(!n)return;
+  const arr=loadPool().filter(e=>e.id!==_sessId);
+  arr.push({id:_sessId,t:Date.now(),obs});
+  savePool(arr);
+}
+// Tek modun birleşik tepe noktası: ln(y/ortalama_test) = b·u + c·u², u=ln(cm/360) (test içi ortalamalardan arındırılmış)
+function _poolFitMode(pool,m,now){
+  const rows=[];let nObs=0,nS=0;
+  pool.forEach(e=>{
+    const a=(e.obs[m]||[]).filter(r=>Array.isArray(r)&&r[0]>0&&r[1]>=0);
+    if(a.length<2)return;
+    const my=a.reduce((s,r)=>s+r[1],0)/a.length;if(!(my>0))return;
+    const w=Math.pow(0.5,Math.max(0,now-e.t)/(POOL_HALF_DAYS*864e5));
+    rows.push({w,a:a.map(r=>({u:Math.log(r[0]),y:Math.log(Math.max(r[1],my*0.05)/my)}))}); // log-skor: çan biçimli skor eğrisinde tepe kaymaz, günlük form çarpanı tam ayrışırnObs+=a.length;nS++;
+  });
+  if(nS<1||nObs-nS<3)return null;
+  let cw=0,cs=0;rows.forEach(r=>r.a.forEach(o=>{cw+=r.w;cs+=r.w*o.u;}));
+  const ctr=cs/cw;let uMin=Infinity,uMax=-Infinity;
+  const X=[];
+  rows.forEach(r=>{
+    const pts=r.a.map(o=>{const u=o.u-ctr;uMin=Math.min(uMin,u);uMax=Math.max(uMax,u);return {u,q:u*u,y:o.y};});
+    const mu=pts.reduce((s,o)=>s+o.u,0)/pts.length,mq=pts.reduce((s,o)=>s+o.q,0)/pts.length,my=pts.reduce((s,o)=>s+o.y,0)/pts.length;
+    pts.forEach(o=>X.push({w:r.w,u:o.u-mu,q:o.q-mq,y:o.y-my}));
+  });
+  let suu=0,suq=0,sqq=0,suy=0,sqy=0,sw=0;
+  X.forEach(o=>{suu+=o.w*o.u*o.u;suq+=o.w*o.u*o.q;sqq+=o.w*o.q*o.q;suy+=o.w*o.u*o.y;sqy+=o.w*o.q*o.y;sw+=o.w;});
+  const det=suu*sqq-suq*suq;if(!(Math.abs(det)>1e-12))return null;
+  const i00=sqq/det,i01=-suq/det,i11=suu/det;
+  const b=i00*suy+i01*sqy,c=i01*suy+i11*sqy;
+  let rss=0;X.forEach(o=>{const e=o.y-(b*o.u+c*o.q);rss+=o.w*e*e;});
+  const wbar=sw/X.length;
+  const s2=(rss/wbar+FIT_NU0*FIT_SIG0*FIT_SIG0)/(Math.max(0,nObs-nS-2)+FIT_NU0);
+  if(!(c<0))return {cm:null,conf:0,nS};
+  const u0=-b/(2*c),g0=-1/(2*c),g1=b/(2*c*c);
+  let se=Math.sqrt(Math.max(0,(g0*g0*i00+2*g0*g1*i01+g1*g1*i11)*s2*wbar));
+  const out=u0<uMin?uMin-u0:u0>uMax?u0-uMax:0;se=Math.max(se,out);
+  return {cm:Math.exp(ctr+u0),conf:Math.max(0,Math.min(100,100/(1+Math.pow(se/FIT_SE_HALF,2)))),nS};
+}
+// Birleşik sonuç: en az 2 testin verisi varsa {sens,cm,conf,n}, yoksa null
+function poolResult(){
+  const pool=loadPool();
+  const used=pool.filter(e=>MODES.some(m=>(e.obs[m]||[]).length>=2));
+  if(used.length<2)return null;
+  const now=Date.now(),fits={};let wSum=0,lc=0,wPk=0,cSum=0;
+  MODES.forEach(m=>{
+    const f=_poolFitMode(used,m,now);fits[m]=f;const w=MODE_W[m]||1/3;wSum+=w;
+    if(f&&f.cm&&f.conf>0){lc+=w*Math.log(f.cm);wPk+=w;cSum+=w*f.conf;}
+  });
+  if(!(wPk>0))return null;
+  const cmMean=Math.exp(lc/wPk);
+  let v=0;MODES.forEach(m=>{const f=fits[m];if(f&&f.cm&&f.conf>0)v+=(MODE_W[m]||1/3)*Math.pow(f.cm/cmMean-1,2);});
+  const agreement=Math.max(0,Math.min(100,100-Math.sqrt(v/wPk)*420));
+  const conf=Math.round(cSum/wSum*(0.7+0.3*agreement/100));
+  const c=GC[game],sens=Math.max(c.sensMin,Math.min(c.sensMax,sensFromCm(cmMean,gD())));
+  return {sens,cm:cmMean,conf,n:used.length};
+}
+
 // ─── ARALIK ÇEKİRDEĞİ (test döngüsü bu fonksiyonları kullanır) ───
 const EDGE_EXPAND=0.8; // en iyi skor aralığın ucundaysa o yöne, mevcut genişliğin bu oranı kadar genişlet
 function _sensCaps(){const c=GC[game],d=gD();return [Math.max(c.sensMin,sensFromCm(100,d)),Math.min(c.sensMax,sensFromCm(8,d))];}
@@ -3349,7 +3437,7 @@ function startFresh(){
   if(_roundRunning)return;
   const ac=_getAC();if(ac&&ac.state==='suspended')ac.resume();
   if(!renderer&&!initThree())return;
-  LS.del(SK);$('sb').style.display='none';hist=[];curRound=1;modLo={};modHi={};modInitRange={};modObs={flick:[],grid:[],track:[]};lastAnalysis=null;phaseScoreActive=false;forceQuickRound=false;
+  LS.del(SK);$('sb').style.display='none';hist=[];curRound=1;_sessId=Date.now();modLo={};modHi={};modInitRange={};modObs={flick:[],grid:[],track:[]};lastAnalysis=null;phaseScoreActive=false;forceQuickRound=false;
   _hitTimes=[];_streak=0;
   _initModRanges(gS());
   _sessionTarget=SESSION_ROUNDS;
@@ -3504,8 +3592,8 @@ function startRound(){
     hi=MODES.reduce((s,m)=>s+modHi[m]*(MODE_W[m]||1/3),0);
     hist.push({round:curRound,sens:finalS,totalSc,lo,hi,conf,modeMids:lastAnalysis.mids,agreement:lastAnalysis.agreement,stability:lastAnalysis.stability});
     if(hist.length>12)hist=hist.slice(-12);
-    save({game,dpi:gD(),sens:finalS,round:_endEarly?curRound:curRound+1,lo,hi,hist,modLo,modHi,modInitRange,modObs,sv:SCORE_VER,grip:gripStyle});
-    if(_phasesDone>0)pushHistLog({date:Date.now(),game,sens:finalS,conf,round:curRound}); // hiç faz bitmediyse ölçüm yok → kalıcı geçmişe yazma
+    save({game,dpi:gD(),sens:finalS,round:_endEarly?curRound:curRound+1,lo,hi,hist,modLo,modHi,modInitRange,modObs,sv:SCORE_VER,sid:_sessId,grip:gripStyle});
+    if(_phasesDone>0){pushHistLog({date:Date.now(),game,sens:finalS,conf,round:curRound});_poolStore();} // hiç faz bitmediyse ölçüm yok → kalıcı geçmişe yazma
 
     active=false;clearTimeout(_jt);
     if(document.pointerLockElement&&document.exitPointerLock){try{document.exitPointerLock();}catch(e){}}
@@ -3982,6 +4070,29 @@ function showRR(sens,h,miss_,conf,trkOn=0,trkTot=0){
   $('conf-f').style.width=conf+'%';$('conf-p').textContent=conf+'%';
   $('conf-f').style.background=conf>=90?'#00ff88':conf>=70?'var(--a)':'var(--a)';$('conf-p').style.color=conf>=90?'#00ff88':'var(--a)';
   const analysis=lastAnalysis||currentAnalysis(sens);
+  // Düşük güven: tek sayı yerine mod sonuçlarının aralığı gösterilir (kopyalanan değer orta değer kalır)
+  const _mv=MODES.map(m=>analysis.mids?.[m]).filter(v=>v>0);
+  const _uLo=_mv.length?Math.min(..._mv):sens,_uHi=_mv.length?Math.max(..._mv):sens;
+  const _unc=conf<25&&fmtS(_uLo)!==fmtS(_uHi);
+  if(_unc){
+    $('rr-m').textContent=`${fmtS(_uLo)}–${fmtS(_uHi)}`;$('rr-m').style.fontSize='44px';
+    $('rr-u').textContent=T('rrUnc',c.name,fmtS(sens));
+  } else {$('rr-m').style.fontSize='';}
+  $('ln').textContent=T(_unc?'nextRUnc':'nextR');
+  // Tüm testlerin birleşimi
+  const _pr=poolResult();
+  let _poolEl=$('pool-row');
+  if(!_poolEl){
+    _poolEl=document.createElement('div');_poolEl.id='pool-row';_poolEl.setAttribute('role','status');
+    _poolEl.style.cssText='border:1px solid var(--a);background:rgba(0,0,0,.3);padding:9px 12px;margin-bottom:13px;font-family:var(--mono);font-size:10px;line-height:1.6;color:rgba(255,255,255,.62);';
+    const cr=$('conf-f').closest('.confrow');cr.parentElement.insertBefore(_poolEl,cr.nextSibling);
+  }
+  if(_pr){
+    const _better=_pr.conf>conf;
+    _poolEl.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;"><span>${T('poolL',_pr.n)}</span><span style="color:var(--a);font-size:15px;font-weight:700;">${fmtS(_pr.sens)} <span style="font-size:10px;font-weight:500;">· ${_pr.conf}% ${T('poolConf')}</span></span></div>`+(_better?`<div style="color:rgba(255,255,255,.45);">${T('poolNext')}</div>`:'');
+    _poolEl.style.display='block';
+    if(_better){$('is').value=fmtS(_pr.sens);updPv();} // sonraki test birleşik sonucun etrafından başlasın
+  } else _poolEl.style.display='none';
   const _cm=conf<40?'Daha fazla tur gerekli / More rounds needed':conf<70?'İyileşiyor / Getting there':'Yüksek güven / High confidence';
   $('conf-f').parentElement.title=_cm;$('conf-p').title=_cm;
 
